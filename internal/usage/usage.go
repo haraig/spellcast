@@ -13,12 +13,12 @@ import (
 	"sync"
 	"time"
 
-	"spellcast/internal/claude"
 	"spellcast/internal/config"
+	"spellcast/internal/llm"
 )
 
 // Cost returns the estimated cost in USD of u at price p (USD per million tokens).
-func Cost(p config.Price, u claude.Usage) float64 {
+func Cost(p config.Price, u llm.Usage) float64 {
 	const million = 1e6
 	return (float64(u.InputTokens)*p.Input +
 		float64(u.OutputTokens)*p.Output +
@@ -28,7 +28,7 @@ func Cost(p config.Price, u claude.Usage) float64 {
 
 // Line is the short text under an answer, e.g. "312 in · 187 out · ≈ $0.0001".
 // "in" includes cached input tokens. Without a price only the tokens are shown.
-func Line(u claude.Usage, cost float64, priced bool) string {
+func Line(u llm.Usage, cost float64, priced bool) string {
 	s := fmt.Sprintf("%d in · %d out", u.InputTokens+u.CacheReadTokens+u.CacheWriteTokens, u.OutputTokens)
 	if priced {
 		s += " · ≈ " + Money(cost)
@@ -94,7 +94,7 @@ type file struct {
 // Tracker records finished requests and keeps the daily totals in a file.
 type Tracker struct {
 	path  string
-	price func(model string) (config.Price, bool)
+	price func(provider, model string) (config.Price, bool)
 	now   func() time.Time
 
 	mu       sync.Mutex
@@ -104,7 +104,7 @@ type Tracker struct {
 
 // NewTracker loads the totals from path (a missing file is fine). price looks
 // up the current prices on every request, so a config reload applies at once.
-func NewTracker(path string, price func(model string) (config.Price, bool)) *Tracker {
+func NewTracker(path string, price func(provider, model string) (config.Price, bool)) *Tracker {
 	t := &Tracker{path: path, price: price, now: time.Now, days: map[string]Day{}}
 	data, err := os.ReadFile(path)
 	switch {
@@ -155,14 +155,14 @@ func (t *Tracker) summaryLocked() Summary {
 }
 
 // Record counts one finished request and returns the line for the window.
-// It logs one line (model, action, tokens and cost; never the text or the key).
-func (t *Tracker) Record(model, action string, u claude.Usage) string {
-	p, priced := t.price(model)
+// It logs one line (provider, model, action, tokens and cost; never the text or the key).
+func (t *Tracker) Record(provider, model, action string, u llm.Usage) string {
+	p, priced := t.price(provider, model)
 	cost := 0.0
 	if priced {
 		cost = Cost(p, u)
 	}
-	slog.Info("request done", "model", model, "action", action,
+	slog.Info("request done", "provider", provider, "model", model, "action", action,
 		"input_tokens", u.InputTokens, "output_tokens", u.OutputTokens,
 		"cache_read_tokens", u.CacheReadTokens, "cache_write_tokens", u.CacheWriteTokens,
 		"cost_usd", cost, "priced", priced)

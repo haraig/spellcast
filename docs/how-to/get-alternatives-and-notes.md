@@ -17,6 +17,7 @@ Turn on `notes: true` for an action and tell the prompt what goes into the notes
 ```yaml
 "5":
   name: Synonyms
+  model: anthropic/claude-haiku-5-5
   notes: true
   prompt: >-
     Give the best synonym for the word in its language. Output only the synonym.

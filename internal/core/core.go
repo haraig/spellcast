@@ -3,18 +3,19 @@ package core
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"sync"
 	"time"
 
-	"spellcast/internal/claude"
 	"spellcast/internal/config"
+	"spellcast/internal/llm"
 	"spellcast/internal/platform"
 )
 
 // Message shown when there is no API key. The tray entry is "Set API key…".
-const noKeyMessage = "No API key – use the tray menu: Set API key…"
+const noKeyMessage = "No API key for %q – use the tray menu: Set API key…"
 
 // StopCancelled is the stop reason shown for a session whose request was
 // cancelled before the answer was complete.
@@ -70,13 +71,13 @@ type UI interface {
 // UsageRecorder counts a finished request and returns the usage line for the
 // window. usage.Tracker implements it.
 type UsageRecorder interface {
-	Record(model, action string, u claude.Usage) string
+	Record(provider, model, action string, u llm.Usage) string
 }
 
-// ClientFunc returns the current Claude client. It returns claude.ErrNoAPIKey
+// ClientFunc returns the current client of a provider. It returns llm.ErrNoAPIKey
 // if there is no key. It is called for every request, so a new key applies
 // without a restart.
-type ClientFunc func() (claude.Streamer, error)
+type ClientFunc func(provider string) (llm.Streamer, error)
 
 // session is everything about one trigger. The last one is kept in memory
 // until the next trigger, so "Show last answer" and Replace can use it.
@@ -95,7 +96,7 @@ type session struct {
 	usageLine  string // shown under the finished answer
 }
 
-// Core turns triggers into Claude requests and UI updates.
+// Core turns triggers into model requests and UI updates.
 type Core struct {
 	ui       UI
 	action   func(key string) (config.Action, bool)
@@ -188,19 +189,20 @@ func (c *Core) handle(parent context.Context, t Trigger) {
 	s, ctx := c.begin(parent, a, t.Selection)
 	c.ui.Begin(c.view(s, false))
 
-	streamer, err := c.client()
+	streamer, err := c.client(a.Provider)
 	if err != nil {
-		if errors.Is(err, claude.ErrNoAPIKey) {
-			c.finish(s, func() { s.failure = noKeyMessage }, func() { c.ui.Fail(s.id, noKeyMessage) })
+		if errors.Is(err, llm.ErrNoAPIKey) {
+			msg := fmt.Sprintf(noKeyMessage, a.Provider)
+			c.finish(s, func() { s.failure = msg }, func() { c.ui.Fail(s.id, msg) })
 		} else {
-			slog.Error("cannot create the Claude client", "err", err)
-			msg := "Cannot read the API key: " + err.Error()
+			slog.Error("cannot create the client", "provider", a.Provider, "err", err)
+			msg := "Cannot send the request: " + err.Error()
 			c.finish(s, func() { s.failure = msg }, func() { c.ui.Fail(s.id, msg) })
 		}
 		return
 	}
 
-	req := claude.Request{
+	req := llm.Request{
 		Model:        a.Model,
 		MaxTokens:    a.MaxTokens,
 		Effort:       a.Effort,
@@ -229,27 +231,27 @@ func (c *Core) finish(s *session, update func(), notify func()) {
 // stream forwards the events of one request to the UI and the session. Once
 // ctx is cancelled (a newer trigger, or the window was closed), nothing more
 // is forwarded.
-func (c *Core) stream(ctx context.Context, s *session, streamer claude.Streamer, req claude.Request) {
+func (c *Core) stream(ctx context.Context, s *session, streamer llm.Streamer, req llm.Request) {
 	done := false
 	for ev := range streamer.Stream(ctx, req) {
 		if ctx.Err() != nil {
 			return
 		}
 		switch ev.Kind {
-		case claude.KindDelta:
+		case llm.KindDelta:
 			var text, notes string
 			c.finish(s, func() {
 				text, notes = s.split.Write(ev.Text)
 				s.answer.WriteString(text)
 				s.notes.WriteString(notes)
 			}, func() { c.sendPieces(s.id, text, notes) })
-		case claude.KindDone:
+		case llm.KindDone:
 			done = true
 			// Only a finished request is counted: a cancelled or failed one
 			// has no final usage.
 			var line string
 			if c.usage != nil {
-				line = c.usage.Record(req.Model, s.action.Name, ev.Usage)
+				line = c.usage.Record(s.action.Provider, req.Model, s.action.Name, ev.Usage)
 			}
 			var rest string
 			c.finish(s, func() {
@@ -260,10 +262,13 @@ func (c *Core) stream(ctx context.Context, s *session, streamer claude.Streamer,
 				c.sendPieces(s.id, rest, "")
 				c.ui.Done(s.id, ev.StopReason, line)
 			})
-		case claude.KindError:
+		case llm.KindError:
 			done = true
-			slog.Error("request failed", "model", req.Model, "err", ev.Err)
-			msg := claude.Describe(ev.Err, req.Model)
+			slog.Error("request failed", "provider", s.action.Provider, "model", req.Model, "err", ev.Err)
+			msg := ev.Message
+			if msg == "" {
+				msg = "Request failed: " + ev.Err.Error()
+			}
 			c.finish(s, func() { s.failure = msg }, func() { c.ui.Fail(s.id, msg) })
 		}
 	}

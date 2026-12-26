@@ -27,11 +27,11 @@ Make sure `~/go/bin` is on your PATH, before the Windows folders (add `export PA
 
 ```bash
 go install github.com/go-task/task/v3/cmd/task@v3.54.0
-CGO_ENABLED=0 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.34
+CGO_ENABLED=0 go install "github.com/wailsapp/wails/v3/cmd/wails3@$(go list -m -f '{{.Version}}' github.com/wailsapp/wails/v3)"
 ```
 
 - `CGO_ENABLED=0` is required: without it the install fails with `exec: "pkg-config": executable file not found`. The cgo-free `wails3` can still generate icons, the `.syso` resource and bindings, build, and run `wails3 dev`.
-- Use the same Wails version as `go.mod`. Wails v3 is still a beta, so versions can change behavior.
+- Run the second command in the repo: it installs the Wails version from `go.mod`. Run it again after a [Wails upgrade](upgrade-wails.md).
 
 Then the check tools (lint, vulnerability scan):
 
@@ -49,7 +49,7 @@ lefthook install   # in the repo
 
 The hooks are defined in `lefthook.yml`. Before each commit they check gofmt and the Markdown links of the staged files (about a second). Before each push they run `task lint`, `task test` and the frontend tests and type check. Do not bypass them with `--no-verify`; fix the cause instead.
 
-`go.mod` names the Go toolchain (`toolchain go1.27.4`); an older local Go downloads it automatically.
+`go.mod` names the Go toolchain (`toolchain go1.27.5`); an older local Go downloads it automatically.
 
 ## 4. Configure Git
 
@@ -102,7 +102,7 @@ task check                       # everything CI checks: lint, tests, frontend, 
 - **Build, test, dev mode:** always set `GOOS=windows`. `go test` runs the Windows `.test.exe` files directly through interop; no `-exec` wrapper is needed. (`task lint`, `task test` and `task check` set it themselves.)
 - **Without WSL (native Linux or macOS):** the Windows test programs cannot run. `task test` then vets the Windows build and tests only the packages that build everywhere; CI runs the Windows tests on `windows-latest`.
 - **Dev mode:** `GOOS=windows WSLENV=FRONTEND_DEVSERVER_URL task dev`. Vite runs in WSL, and the Windows dev exe loads the frontend from it (CSS changes reload at once, Go changes rebuild and restart the exe). Stopping `task dev` also stops the Windows process.
-- **Environment variables for the exe:** Windows programs see only the variables listed in `WSLENV`, for example `ANTHROPIC_BASE_URL=http://127.0.0.1:18080 WSLENV=ANTHROPIC_BASE_URL ./bin/spellcast.exe`.
+- **Environment variables for the exe:** Windows programs see only the variables listed in `WSLENV`, for example `ANTHROPIC_API_KEY=test WSLENV=ANTHROPIC_API_KEY ./bin/spellcast.exe`. To use a fake API, set the `base_url` of a provider in the config, for example `http://127.0.0.1:18080`.
 - **Stop the app:** use **Quit** in the tray menu, or `taskkill.exe /F /IM spellcast.exe`. Plain `taskkill` without `/F` does not stop it.
 - **Windows-side commands:** call them with `.exe` (`taskkill.exe`, `tasklist.exe`, `powershell.exe`).
 - **Temp directory:** keep Go's temp dir on Linux (the default). With `GOTMPDIR` on `/mnt/c`, the Windows tests take twice as long.

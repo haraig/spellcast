@@ -21,10 +21,10 @@ Every key the logged-in user types in a normal window, including passwords. A ho
 - The only output is the digit of a hotkey, queued for the core. Nothing else leaves the callback.
 - Keys are never written to the log. The log has the action and the size of the selected text, not the text.
 - Spellcast marks the keys it sends itself (Ctrl+Insert, Ctrl+C, Ctrl+V) and ignores them in the hook. Keys sent by other programs are treated like real keys.
-- There is no network path for key data. Spellcast opens no listening port. Its only network traffic is the request to the Anthropic API with the selected text.
+- There is no network path for key data. Spellcast opens no listening port. Its only network traffic goes to the Anthropic API or to the other providers in your config: the requests with the selected text, and the check of a new API key.
 - The code is short enough to read in one sitting. Keep it that way: any change that stores or sends keys is a security change and needs a clear reason.
 
-The selected text itself does go to the Anthropic API when you press a hotkey. That is the purpose of the tool, and it is the user's choice for every selection.
+The selected text itself does go to the Anthropic API, or to the provider you configured for the action, when you press a hotkey. That is the purpose of the tool, and it is the user's choice for every selection.
 
 ## Limits
 

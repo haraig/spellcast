@@ -11,7 +11,11 @@ Start with the log: tray menu, **Help** > **Open log**. It has one line per requ
 | Nothing happens in one app only | The app runs as administrator. Windows keeps other programs from reading its keys (UIPI). Run Spellcast as administrator too. |
 | VS Code: the whole line is processed | With nothing selected, VS Code copies the current line. Select the text first. |
 | Replace does nothing | The field is read-only, or the app runs as administrator. See [Replace the selected text](replace-the-selected-text.md). |
-| "No API key" | Set the key: tray menu, **Set API key…**. See [Set the API key](set-the-api-key.md). |
+| "No API key for ..." | Set the key: tray menu, **Set API key…**. See [Set the API keys](set-the-api-key.md). |
+| "... rejected the API key" | The key is wrong or has expired. Create a new one and set it with **Set API key…**. |
+| "Model ... was not found at ..." | Check the `model` of the action and the `base_url` of the provider in the config. A provider of type `openai` must offer `/responses` for this model. See [Use other providers](use-other-providers.md). |
+| "... rejected the request" | If the model has no effort levels, remove `effort` from the action. Otherwise, the text of the provider in the message names the reason. If the text is too long, select less. |
+| "Cannot reach ..." | Check the network and the `base_url` of the provider. A server on your own computer must be running. |
 | "Config invalid, using defaults" | The notification names the key and the line. Fix it with **Settings** > **Open config**, then **Settings** > **Reload config**. See [Configuration](../reference/configuration.md). |
 | The answer is cut off | Raise `max_tokens` for that action in the config. |
 

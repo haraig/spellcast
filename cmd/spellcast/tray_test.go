@@ -57,7 +57,7 @@ func TestMenuWithKey(t *testing.T) {
 }
 
 func TestMenuKeyFromEnvironmentHasNoTopEntry(t *testing.T) {
-	// main sets HasKey for a key from ANTHROPIC_API_KEY too (the client works).
+	// main sets HasKey for a key from the environment too (the client works).
 	if m := buildMenu(menuState{HasKey: true}); m[0].ID == "set-key-top" {
 		t.Fatal("top Set API key entry shown for a working key")
 	}

@@ -9,8 +9,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
-	"spellcast/internal/claude"
 	"spellcast/internal/config"
+	"spellcast/internal/llm"
 	"spellcast/internal/platform"
 )
 
@@ -18,7 +18,7 @@ import (
 type cleanupDeps struct {
 	DisableAutostart func() error
 	RemoveNotifier   func() error // the notification registration in HKCU
-	DeleteKey        func() error
+	DeleteKeys       func() error // of all providers
 	CloseLog         func() error
 	RemoveAll        func(path string) error
 	ConfigDir        string // %AppData%\spellcast: config.yaml, usage.json, window.json
@@ -26,7 +26,7 @@ type cleanupDeps struct {
 }
 
 // cleanup removes the autostart entry and the notification registration and,
-// with purge, the settings, the WebView2 data, the log and the stored API key.
+// with purge, the settings, the WebView2 data, the log and the stored API keys.
 // Run it only when no window and no notification service is running (they
 // would write some of it again). Every step runs even if an earlier one fails; the
 // error names each failed step. The exe itself is never deleted.
@@ -40,7 +40,7 @@ func cleanup(purge bool, d cleanupDeps) error {
 	step("autostart entry", d.DisableAutostart())
 	step("notification registration", d.RemoveNotifier())
 	if purge {
-		step("API key", d.DeleteKey())
+		step("API keys", d.DeleteKeys())
 		step("settings folder "+d.ConfigDir, d.RemoveAll(d.ConfigDir))
 		step("closing the log", d.CloseLog())
 		step("log and WebView2 folder "+d.LocalDir, d.RemoveAll(d.LocalDir))
@@ -61,7 +61,7 @@ func realCleanupDeps(plat platform.Platform) (cleanupDeps, error) {
 	return cleanupDeps{
 		DisableAutostart: func() error { return plat.SetAutostart(false) },
 		RemoveNotifier:   func() error { return platform.RemoveNotificationRegistration(appName) },
-		DeleteKey:        claude.DeleteKey,
+		DeleteKeys:       llm.DeleteAllKeys,
 		CloseLog:         closeLog,
 		// A second spellcast.exe that handed --uninstall over may hold the log
 		// file open for a moment.
@@ -105,8 +105,8 @@ func removeFromWindows(plat platform.Platform, purge bool) error {
 func confirmRemove(app *application.App, remove func(purge bool)) {
 	d := app.Dialog.Question().
 		SetTitle("Remove Spellcast from Windows").
-		SetMessage("Remove: Spellcast does not start with Windows anymore. Your settings and API key stay.\n\n" +
-			"Remove and delete my settings: also deletes the config, the usage totals, the log and the stored API key.\n\n" +
+		SetMessage("Remove: Spellcast does not start with Windows anymore. Your settings and API keys stay.\n\n" +
+			"Remove and delete my settings: also deletes the config, the usage totals, the log and the stored API keys.\n\n" +
 			"Spellcast quits afterwards. The exe file itself stays: delete it yourself, or run winget uninstall.")
 	d.AddButton("Remove").OnClick(func() { remove(false) })
 	d.AddButton("Remove and delete my settings").OnClick(func() { remove(true) })

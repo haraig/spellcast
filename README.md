@@ -15,7 +15,7 @@ Select text in any app, press <kbd>CapsLock</kbd> + <kbd>1</kbd>, and the answer
 - **Replace in place**, or copy. **Show changes** highlights what was edited.
 - **More than a translator app:** anything you can describe in a prompt.
 
-> **You need your own Claude API key.** Spellcast calls the Claude API with your key and you pay per request. You can start with as little as $5 of credit (at the time of writing). With the default model, a request usually costs well under a cent, so that lasts for thousands of requests. The tray menu shows what you have spent, see [Check what Spellcast costs](docs/how-to/check-your-spending.md).
+> **You need your own Claude API key.** Spellcast calls the Claude API with your key and you pay per request. You can start with as little as $5 of credit (at the time of writing). With Claude Haiku 5.5, a request usually costs well under a cent, so that lasts for thousands of requests. The tray menu shows what you have spent, see [Check what Spellcast costs](docs/how-to/check-your-spending.md).
 
 ## Install
 
@@ -31,7 +31,7 @@ Requirements: Windows 10 or 11 with the WebView2 runtime (preinstalled on Window
 
 1. **Get an API key.** Create an account in the [Claude Console](https://console.anthropic.com/), buy credit ([how billing works](https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-api-usage)) and create an API key.
 2. **Start Spellcast.** It has no window of its own: look for the wand icon in the tray. On the first start, a notification says that Spellcast is running. Starting it again while it runs shows "Spellcast is already running".
-3. **Set the key.** Click the tray icon, choose **Set API key…** (the first entry while no key is set), paste the key. See [Set the API key](docs/how-to/set-the-api-key.md).
+3. **Set the key.** Click the tray icon, choose **Set API key…** (the first entry while no key is set), paste the key. See [Set the API keys](docs/how-to/set-the-api-key.md).
 4. **Try it.** Select a sentence in any app and press <kbd>CapsLock</kbd> + <kbd>1</kbd> (Translate). Click **Replace** to put the answer in place of your selection, or **Copy**. <kbd>Esc</kbd> closes the window.
 5. **Optional:** tick **Settings** > **Start with Windows** in the tray menu.
 
@@ -45,24 +45,27 @@ Each digit is one action: a name and a prompt. The defaults are Translate, Rewri
 actions:
   "5":
     name: Formal
+    model: anthropic/claude-haiku-5-5
     prompt: >-
       Rewrite the text in a polite, formal tone. Keep the language and the meaning.
       Output only the rewritten text.
 ```
 
-All keys, models and prices: [Configuration reference](docs/reference/configuration.md).
+To run actions with other models, from a company endpoint or your own computer, see [Use other providers](docs/how-to/use-other-providers.md). All keys, models and prices: [Configuration reference](docs/reference/configuration.md).
 
+<!-- The WinGet manifest links to this heading as the privacy statement (PrivacyUrl). Keep the heading text, and keep the section accurate. -->
 ## Privacy and security
 
-- **What leaves your computer:** only the selected text and the action's prompt, sent to the Claude API when you press a hotkey. Nothing else. Spellcast opens no network port.
+- **What leaves your computer:** only the selected text and the action's prompt, sent to the Claude API when you press a hotkey, or to [another provider](docs/how-to/use-other-providers.md) if you configured one for the action. A new API key is checked with one request that contains none of your text. Nothing else. Spellcast opens no network port.
 - **What Anthropic does with it:** Spellcast uses your own API key, so your text is covered by Anthropic's Commercial Terms for your API account. By default, Anthropic does not use API inputs and outputs to train its models, and it deletes them within 30 days. Longer retention applies if a request is flagged for a Usage Policy violation, or if the law requires it. The author of Spellcast never sees your text. Details: [Is my data used for model training?](https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training) and [How long do you store my organization's data?](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) (Anthropic Privacy Center; check there for the current terms).
 - **The keyboard hook** only reacts to <kbd>CapsLock</kbd> + digit. It does not store or log keys. Details: [The keyboard hook and security](docs/explanation/keyboard-hook-and-security.md).
-- **Your API key** is stored in the Windows Credential Manager, not in a file. The log never contains the key or your text.
+- **Other providers:** if you use one, its terms apply. Spellcast asks providers of type `openai` not to store your text.
+- **Your API keys** are stored in the Windows Credential Manager, not in a file. The log never contains a key or your text.
 - Found a security problem? See [SECURITY.md](SECURITY.md).
 
 ## For developers
 
-Spellcast is written in Go with [Wails v3](https://v3.wails.io/) (system tray and a WebView2 window) and a small TypeScript frontend. It talks to Claude through the official Anthropic Go SDK.
+Spellcast is written in Go with [Wails v3](https://v3.wails.io/) (system tray and a WebView2 window) and a small TypeScript frontend. It talks to Claude through the official Anthropic Go SDK, and to OpenAI-compatible APIs through the official OpenAI Go SDK.
 
 - How it works: [Architecture overview](docs/explanation/architecture.md), [How a request works](docs/explanation/how-a-request-works.md), [How Replace works](docs/explanation/how-replace-works.md), [How the result window is placed](docs/explanation/result-window-placement.md)
 - Build from source: [Set up the development environment](docs/how-to/set-up-dev-environment.md) (WSL2 on Windows), then [Build and run](docs/how-to/build-and-run.md)

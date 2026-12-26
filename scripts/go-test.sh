@@ -5,7 +5,7 @@
 # tests only the packages that build everywhere; CI runs the Windows tests.
 set -eu
 
-PORTABLE="./internal/core ./internal/config ./internal/platform ./internal/claude ./internal/usage"
+PORTABLE="./internal/core ./internal/config ./internal/platform ./internal/llm ./internal/claude ./internal/openaicompat ./internal/usage"
 
 if [ -e /proc/sys/fs/binfmt_misc/WSLInterop ] && [ -z "${SPELLCAST_NO_INTEROP:-}" ]; then
 	GOOS=windows go test "$@" ./...

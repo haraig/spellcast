@@ -32,10 +32,13 @@
 <!-- "Set API key" window (?view=apikey) -->
 <main id="apikey-view" hidden>
     <form id="apikey-form">
-        <h1>Anthropic API key</h1>
+        <h1>API key</h1>
+        <div id="apikey-choice" role="radiogroup" aria-label="Provider" hidden></div>
+        <p id="apikey-provider"></p>
+        <p id="apikey-info" class="muted"></p>
         <p id="apikey-current" class="muted"></p>
         <label for="apikey-input">New key</label>
-        <input id="apikey-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"/>
+        <input id="apikey-input" type="password" autocomplete="off" spellcheck="false"/>
         <p class="muted">Stored in the Windows Credential Manager (name: spellcast). It is never written to the config file or the log.</p>
         <p id="apikey-message" role="status"></p>
         <div class="buttons">
