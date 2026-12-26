@@ -10,24 +10,43 @@ import (
 // Events of the "Set API key" window.
 const (
 	EventKeyState  = "apikey:state"  // Go -> frontend, payload: KeyStatePayload
-	EventKeySave   = "apikey:save"   // frontend -> Go, payload: {key}
+	EventKeySave   = "apikey:save"   // frontend -> Go, payload: {provider, key}
 	EventKeyResult = "apikey:result" // Go -> frontend, payload: KeyResultPayload
 )
 
-// KeyStatePayload tells the window where the current key comes from.
+// The window grows with the list of providers. A longer list scrolls.
+const (
+	keyWindowWidth   = 460
+	keyWindowHeight  = 400
+	keyWindowRow     = 24
+	keyWindowMaxRows = 5
+)
+
+// KeyProvider is one provider whose key can be set.
+type KeyProvider struct {
+	Name        string `json:"name"`
+	Type        string `json:"type"`        // as in the config
+	BaseURL     string `json:"baseURL"`     // "" for the official API
+	Source      string `json:"source"`      // "", "credential store" or the environment variable
+	KeyRequired bool   `json:"keyRequired"` // false for a server on this computer
+}
+
+// KeyStatePayload tells the window which providers the config uses.
 type KeyStatePayload struct {
-	Source string `json:"source"` // "", "credential store" or "ANTHROPIC_API_KEY"
+	Providers []KeyProvider `json:"providers"`
+	Selected  string        `json:"selected"`
 }
 
-// KeyResultPayload is the outcome of a save.
+// KeyResultPayload is the outcome of a save. The key must never appear in Message.
 type KeyResultPayload struct {
-	OK      bool   `json:"ok"`
-	Message string `json:"message"`
+	Provider string `json:"provider"`
+	Saved    bool   `json:"saved"`
+	Verified bool   `json:"verified"` // the check worked too: the window can close
+	Message  string `json:"message"`
 }
 
-// SaveKeyFunc checks and stores a key. The message is shown to the user,
-// whether the save worked or not. The key must never appear in it.
-type SaveKeyFunc func(key string) (message string, err error)
+// SaveKeyFunc checks and stores the key of a provider.
+type SaveKeyFunc func(provider, key string) KeyResultPayload
 
 // APIKeyWindow is the small window with the password field.
 type APIKeyWindow struct {
@@ -41,8 +60,8 @@ func NewAPIKeyWindow(app *application.App, save SaveKeyFunc) *APIKeyWindow {
 	win := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:          "apikey",
 		Title:         "Spellcast: API key",
-		Width:         460,
-		Height:        296,
+		Width:         keyWindowWidth,
+		Height:        keyWindowHeight,
 		DisableResize: true,
 		Hidden:        true,
 		URL:           "/?view=apikey",
@@ -53,28 +72,36 @@ func NewAPIKeyWindow(app *application.App, save SaveKeyFunc) *APIKeyWindow {
 	})
 
 	app.Event.On(EventKeySave, func(e *application.CustomEvent) {
-		key := keyFromEvent(e.Data)
+		provider, key := keyFromEvent(e.Data)
 		go func() {
-			msg, err := save(key)
-			if err != nil {
-				slog.Warn("API key not saved", "reason", msg) // never log the key
+			res := save(provider, key)
+			if !res.Saved {
+				slog.Warn("API key not saved", "provider", provider) // never log the key
 			}
-			app.Event.Emit(EventKeyResult, KeyResultPayload{OK: err == nil, Message: msg})
+			app.Event.Emit(EventKeyResult, res)
 		}()
 	})
 	return &APIKeyWindow{app: app, win: win}
 }
 
-// Show opens the window. source says where the current key comes from ("" if none).
-func (w *APIKeyWindow) Show(source string) {
-	w.app.Event.Emit(EventKeyState, KeyStatePayload{Source: source})
+// Show opens the window for the providers in state.
+func (w *APIKeyWindow) Show(state KeyStatePayload) {
+	w.app.Event.Emit(EventKeyState, state)
+	w.win.SetSize(keyWindowWidth, keyWindowHeightFor(state))
 	w.win.Center()
 	w.win.Show()
 	w.win.Focus()
 }
 
-// keyFromEvent reads the key from the event payload {key: "..."}.
-func keyFromEvent(data any) string {
-	key, _ := eventMap(data)["key"].(string)
-	return key
+func keyWindowHeightFor(state KeyStatePayload) int {
+	rows := max(1, min(len(state.Providers), keyWindowMaxRows))
+	return keyWindowHeight + (rows-1)*keyWindowRow
+}
+
+// keyFromEvent reads the event payload {provider: "...", key: "..."}.
+func keyFromEvent(data any) (provider, key string) {
+	m := eventMap(data)
+	provider, _ = m["provider"].(string)
+	key, _ = m["key"].(string)
+	return provider, key
 }

@@ -1,13 +1,14 @@
 import { Events, Window } from "@wailsio/runtime";
-
-// Match KeyStatePayload and KeyResultPayload in internal/ui/apikey.go.
-interface StatePayload {
-  source: string;
-}
-interface ResultPayload {
-  ok: boolean;
-  message: string;
-}
+import {
+  afterSave,
+  currentKey,
+  placeholder,
+  providerInfo,
+  resultKind,
+  type KeyProvider,
+  type ResultPayload,
+  type StatePayload,
+} from "./keystate";
 
 function payload<T>(event: { data: unknown }): T {
   return (Array.isArray(event.data) ? event.data[0] : event.data) as T;
@@ -17,34 +18,88 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 
 export function initAPIKeyView() {
   const form = $<HTMLFormElement>("apikey-form");
+  const choice = $("apikey-choice");
+  const name = $("apikey-provider");
+  const info = $("apikey-info");
   const input = $<HTMLInputElement>("apikey-input");
   const current = $("apikey-current");
   const message = $("apikey-message");
   const saveBtn = $<HTMLButtonElement>("apikey-save");
   const closeBtn = $<HTMLButtonElement>("apikey-cancel");
 
+  let providers: KeyProvider[] = [];
+  let selected = "";
+  let closeTimer = 0;
+
   function setMessage(text: string, kind: "" | "ok" | "error") {
     message.textContent = text;
     message.className = kind;
   }
 
-  Events.On("apikey:state", (e) => {
-    const { source } = payload<StatePayload>(e);
-    current.textContent = source ? `Current key: ${source}.` : "No key set yet.";
+  function showSelected() {
+    const p = providers.find((p) => p.name === selected);
+    if (!p) {
+      return;
+    }
+    name.textContent = p.name;
+    info.textContent = providerInfo(p);
+    info.title = p.baseURL;
+    current.textContent = currentKey(p);
+    input.placeholder = placeholder(p);
+  }
+
+  function select(provider: string) {
+    selected = provider;
+    input.value = ""; // a key belongs to one provider
     setMessage("", "");
-    input.value = "";
-    saveBtn.disabled = false;
+    showSelected();
+  }
+
+  // With one provider there is nothing to choose, only its name.
+  function showChoice() {
+    const several = providers.length > 1;
+    choice.hidden = !several;
+    name.hidden = several;
+    choice.replaceChildren(
+      ...providers.map((p) => {
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = "provider";
+        radio.checked = p.name === selected;
+        radio.addEventListener("change", () => select(p.name));
+        const label = document.createElement("label");
+        label.append(radio, ` ${p.name}`);
+        return label;
+      }),
+    );
+  }
+
+  function setBusy(busy: boolean) {
+    saveBtn.disabled = busy;
+    choice.querySelectorAll("input").forEach((r) => (r.disabled = busy));
+  }
+
+  Events.On("apikey:state", (e) => {
+    const state = payload<StatePayload>(e);
+    window.clearTimeout(closeTimer);
+    providers = state.providers;
+    select(state.selected);
+    showChoice();
+    setBusy(false);
     input.focus();
   });
 
   Events.On("apikey:result", (e) => {
-    const { ok, message: text } = payload<ResultPayload>(e);
-    setMessage(text, ok ? "ok" : "error");
-    saveBtn.disabled = false;
-    if (ok) {
+    const result = payload<ResultPayload>(e);
+    setMessage(result.message, resultKind(result));
+    setBusy(false);
+    if (result.saved) {
       input.value = ""; // do not keep the key around
-      current.textContent = "Current key: credential store.";
-      window.setTimeout(() => void Window.Close(), 1200);
+      providers = afterSave(providers, result);
+      showSelected();
+    }
+    if (result.verified) {
+      closeTimer = window.setTimeout(() => void Window.Close(), 1200);
     }
   });
 
@@ -55,9 +110,9 @@ export function initAPIKeyView() {
       setMessage("Enter a key first.", "error");
       return;
     }
-    saveBtn.disabled = true;
+    setBusy(true);
     setMessage("Checking the key…", "");
-    void Events.Emit("apikey:save", { key });
+    void Events.Emit("apikey:save", { provider: selected, key });
   });
 
   closeBtn.addEventListener("click", () => void Window.Close());

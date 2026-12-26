@@ -22,7 +22,7 @@ func fakeDeps(calls *[]string, fail ...string) cleanupDeps {
 	return cleanupDeps{
 		DisableAutostart: func() error { return step("autostart") },
 		RemoveNotifier:   func() error { return step("notifier") },
-		DeleteKey:        func() error { return step("key") },
+		DeleteKeys:       func() error { return step("keys") },
 		CloseLog:         func() error { return step("close-log") },
 		RemoveAll:        func(path string) error { return step("remove " + path) },
 		ConfigDir:        `C:\cfg`,
@@ -45,7 +45,7 @@ func TestCleanupPurge(t *testing.T) {
 	if err := cleanup(true, fakeDeps(&calls)); err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"autostart", "notifier", "key", `remove C:\cfg`, "close-log", `remove C:\local`}
+	want := []string{"autostart", "notifier", "keys", `remove C:\cfg`, "close-log", `remove C:\local`}
 	if !reflect.DeepEqual(calls, want) {
 		t.Errorf("calls = %v, want %v", calls, want)
 	}
@@ -70,14 +70,14 @@ func TestCleanupClosesLogBeforeRemovingLocalDir(t *testing.T) {
 
 func TestCleanupRunsAllStepsAndJoinsErrors(t *testing.T) {
 	var calls []string
-	err := cleanup(true, fakeDeps(&calls, "key", `remove C:\cfg`))
+	err := cleanup(true, fakeDeps(&calls, "keys", `remove C:\cfg`))
 	if len(calls) != 6 {
 		t.Errorf("calls = %v, want all 6 steps", calls)
 	}
 	if err == nil {
 		t.Fatal("no error")
 	}
-	for _, want := range []string{"API key", `C:\cfg`} {
+	for _, want := range []string{"API keys", `C:\cfg`} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q does not mention %q", err, want)
 		}

@@ -31,6 +31,7 @@ Try **Show changes** (Ctrl+D) on a rewrite later: it marks what the answer chang
    ```yaml
      "5":
        name: Formal
+       model: anthropic/claude-haiku-5-5
        prompt: >-
          Rewrite the text in a polite, formal tone. Keep the language and the meaning.
          Output only the rewritten text.

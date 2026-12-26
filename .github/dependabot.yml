@@ -19,9 +19,11 @@ updates:
     labels: [dependencies]
     commit-message:
       prefix: "build(deps)"
-    ignore:
-      # Wails v3 is a beta; upgrade by hand.
-      - dependency-name: github.com/wailsapp/wails/v3
+    # A Wails update also needs @wailsio/runtime, which npm refuses for 7 days
+    # (min-release-age in frontend/.npmrc). See docs/how-to/upgrade-wails.md.
+    cooldown:
+      default-days: 7
+      include: [github.com/wailsapp/wails/v3]
 
   - package-ecosystem: gomod
     directory: /tools/render-icon
@@ -42,5 +44,5 @@ updates:
     commit-message:
       prefix: "build(deps)"
     ignore:
-      # Wails v3 is a beta; upgrade by hand.
+      # Follows the Wails Go module; TestWailsVersionsMatch checks it.
       - dependency-name: "@wailsio/runtime"

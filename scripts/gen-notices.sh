@@ -33,7 +33,7 @@ license_id() {
 	*"Redistribution and use in source and binary forms"*) ids+=(BSD-2-Clause) ;;
 	esac
 	case $text in *"Permission is hereby granted, free of charge"*) ids+=(MIT) ;; esac
-	case $text in *"Permission to use, copy, modify, and/or distribute"*) ids+=(ISC) ;; esac
+	case $text in *"Permission to use, copy, modify, and/or distribute"* | *"Permission to use, copy, modify, and distribute this software for any purpose with or without fee"*) ids+=(ISC) ;; esac
 	if [ ${#ids[@]} -eq 0 ]; then
 		echo "gen-notices: unknown license in $*" >&2
 		exit 1

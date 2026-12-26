@@ -6,6 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -18,7 +21,6 @@ import (
 )
 
 const (
-	DefaultModel     = "claude-haiku-5-5"
 	DefaultMaxTokens = 4096
 
 	// MaxInstructionsRunes caps "instructions": they are sent with every
@@ -27,7 +29,13 @@ const (
 
 	OutputPlain    = "plain"
 	OutputMarkdown = "markdown"
+
+	TypeAnthropic = "anthropic" // the Anthropic Messages API
+	TypeOpenAI    = "openai"    // the OpenAI Responses API
 )
+
+// ProviderTypes are the valid values of "type" of a provider.
+var ProviderTypes = []string{TypeAnthropic, TypeOpenAI}
 
 // Efforts are the valid values of "effort". Empty means the model's default.
 var Efforts = []string{"low", "medium", "high", "xhigh", "max"}
@@ -41,7 +49,7 @@ type Price struct {
 	CacheWrite float64 `yaml:"cache_write"`
 }
 
-// DefaultPrices are the prices of the default models as of 2026-10-06 (Haiku
+// DefaultPrices are the prices of the Claude models by model ID as of 2026-10-06 (Haiku
 // 5.5: for prompts up to 100K tokens). Prices change: check the Claude
 // Console and override them in "prices".
 var DefaultPrices = map[string]Price{
@@ -52,26 +60,47 @@ var DefaultPrices = map[string]Price{
 
 // Config is the content of config.yaml after defaults are applied.
 type Config struct {
-	Model     string `yaml:"model"`
-	MaxTokens int    `yaml:"max_tokens"`
-	// Effort is the default effort level; empty leaves it to the model.
-	Effort string `yaml:"effort"`
+	// Providers by name. The name is the part of "model" before the first slash.
+	Providers map[string]Provider `yaml:"providers"`
 	// Instructions are general rules added to the system prompt of every
 	// action that does not opt out with use_instructions: false.
 	Instructions string `yaml:"instructions"`
-	// Prices by model id for the cost estimate (USD per million tokens). An
-	// entry replaces the built-in default of that model; other defaults stay.
+	// Prices by "<provider>/<model ID>" for the cost estimate (USD per million
+	// tokens). Use Price, which also knows the built-in prices.
 	Prices  map[string]Price  `yaml:"prices"`
 	Actions map[string]Action `yaml:"actions"`
 	Replace Replace           `yaml:"replace"`
 }
 
+// Provider is one entry under "providers".
+type Provider struct {
+	Type string `yaml:"type"` // one of ProviderTypes
+	// BaseURL is the address of the API. Empty (only for TypeAnthropic) means
+	// the official one.
+	BaseURL string `yaml:"base_url"`
+	// APIKeyEnv names the environment variable with the key that is used when
+	// no key is stored. Empty for none.
+	APIKeyEnv string `yaml:"api_key_env"`
+}
+
+// NeedsKey reports whether requests need an API key. A server on this computer
+// works without one.
+func (p Provider) NeedsKey() bool {
+	u, err := url.Parse(p.BaseURL)
+	return err != nil || !isLoopback(u.Hostname())
+}
+
+func isLoopback(host string) bool {
+	ip := net.ParseIP(host)
+	return strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback()
+}
+
 // Action is one entry under "actions". The map key ("1".."9") is the digit
-// that triggers it. Model and MaxTokens are always set after Parse.
+// that triggers it. MaxTokens and Output are always set after Parse.
 type Action struct {
 	Name      string `yaml:"name"`
 	Prompt    string `yaml:"prompt"`
-	Model     string `yaml:"model"`
+	ModelRef  string `yaml:"model"` // "<provider>/<model ID>"
 	MaxTokens int    `yaml:"max_tokens"`
 	Effort    string `yaml:"effort"`
 	Output    string `yaml:"output"`
@@ -81,6 +110,10 @@ type Action struct {
 	// Notes switches on two-part answers: the usable text, a line with only
 	// "---", then notes for the reader. Off by default.
 	Notes bool `yaml:"notes"`
+
+	// Provider and Model are the two parts of ModelRef. Set by Parse.
+	Provider string `yaml:"-"`
+	Model    string `yaml:"-"`
 
 	// Instructions is the general text that applies to this action: the
 	// trimmed top-level "instructions", or empty if the action opted out.
@@ -151,21 +184,11 @@ func Parse(data []byte) (*Config, error) {
 }
 
 func (c *Config) applyDefaults() {
+	for name, p := range c.Providers {
+		p.BaseURL = strings.TrimSpace(p.BaseURL)
+		c.Providers[name] = p
+	}
 	c.Instructions = strings.TrimSpace(c.Instructions)
-	prices := make(map[string]Price, len(DefaultPrices)+len(c.Prices))
-	for m, p := range DefaultPrices {
-		prices[m] = p
-	}
-	for m, p := range c.Prices {
-		prices[m] = p
-	}
-	c.Prices = prices
-	if c.Model == "" {
-		c.Model = DefaultModel
-	}
-	if c.MaxTokens == 0 {
-		c.MaxTokens = DefaultMaxTokens
-	}
 	if c.Replace.Deny.Windows == nil {
 		c.Replace.Deny.Windows = []string{"WindowsTerminal.exe", "conhost.exe", "wezterm-gui.exe", "mintty.exe"}
 	}
@@ -173,14 +196,9 @@ func (c *Config) applyDefaults() {
 		c.Replace.Deny.Darwin = []string{"com.apple.Terminal", "com.googlecode.iterm2"}
 	}
 	for k, a := range c.Actions {
-		if a.Model == "" {
-			a.Model = c.Model
-		}
+		a.Provider, a.Model = splitModel(a.ModelRef)
 		if a.MaxTokens == 0 {
-			a.MaxTokens = c.MaxTokens
-		}
-		if a.Effort == "" {
-			a.Effort = c.Effort
+			a.MaxTokens = DefaultMaxTokens
 		}
 		if a.Output == "" {
 			a.Output = OutputPlain
@@ -196,18 +214,19 @@ func (c *Config) validate() error {
 	var errs []error
 	add := func(format string, args ...any) { errs = append(errs, fmt.Errorf(format, args...)) }
 
-	if c.MaxTokens < 0 {
-		add("max_tokens must be positive, got %d", c.MaxTokens)
+	if len(c.Providers) == 0 {
+		add("providers: at least one provider is required")
 	}
-	if c.Effort != "" && !slices.Contains(Efforts, c.Effort) {
-		add("effort must be one of %s, got %q", strings.Join(Efforts, ", "), c.Effort)
+	for _, name := range c.ProviderNames() {
+		c.validateProvider(name, add)
 	}
 	if n := utf8.RuneCountInString(c.Instructions); n > MaxInstructionsRunes {
 		add("instructions: %d characters, the limit is %d", n, MaxInstructionsRunes)
 	}
-	for m, p := range c.Prices {
-		if strings.TrimSpace(m) == "" {
-			add("prices: model id must not be empty")
+	for _, m := range slices.Sorted(maps.Keys(c.Prices)) {
+		p := c.Prices[m]
+		if err := c.checkModel(m); err != nil {
+			add("prices.%s: %w", m, err)
 		}
 		if p.Input < 0 || p.Output < 0 || p.CacheRead < 0 || p.CacheWrite < 0 {
 			add("prices.%s: prices must not be negative", m)
@@ -225,6 +244,11 @@ func (c *Config) validate() error {
 		if strings.TrimSpace(a.Prompt) == "" {
 			add("actions.%s: prompt is required", k)
 		}
+		if a.ModelRef == "" {
+			add("actions.%s: model is required", k)
+		} else if err := c.checkModel(a.ModelRef); err != nil {
+			add("actions.%s: model %q: %w", k, a.ModelRef, err)
+		}
 		if a.MaxTokens < 0 {
 			add("actions.%s: max_tokens must be positive, got %d", k, a.MaxTokens)
 		}
@@ -238,6 +262,84 @@ func (c *Config) validate() error {
 	return errors.Join(errs...)
 }
 
+var (
+	providerName = regexp.MustCompile(`^[a-z0-9_-]{1,32}$`)
+	envName      = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+)
+
+func (c *Config) validateProvider(name string, add func(format string, args ...any)) {
+	p := c.Providers[name]
+	if !providerName.MatchString(name) {
+		add("providers: the name %q must have 1 to 32 lowercase letters, digits, \"-\" or \"_\"", name)
+	}
+	if !slices.Contains(ProviderTypes, p.Type) {
+		add("providers.%s: type must be one of %s, got %q", name, strings.Join(ProviderTypes, ", "), p.Type)
+	}
+	if p.BaseURL != "" {
+		if err := validateBaseURL(p.BaseURL); err != nil {
+			add("providers.%s: base_url %w", name, err)
+		}
+	} else if p.Type == TypeOpenAI {
+		add("providers.%s: base_url is required for type %q", name, p.Type)
+	}
+	if p.APIKeyEnv != "" && !envName.MatchString(p.APIKeyEnv) {
+		// The value is not quoted: it could be a key, pasted by mistake.
+		add("providers.%s: api_key_env must be the name of an environment variable, not the key", name)
+	}
+}
+
+// splitModel splits "<provider>/<model ID>" at the first slash. Model IDs can
+// contain more slashes.
+func splitModel(ref string) (provider, model string) {
+	provider, model, _ = strings.Cut(ref, "/")
+	return provider, model
+}
+
+// checkModel reports what is wrong with a "<provider>/<model ID>".
+func (c *Config) checkModel(ref string) error {
+	provider, model := splitModel(ref)
+	if provider == "" || strings.TrimSpace(model) == "" {
+		return errors.New("must have the form <provider>/<model ID>")
+	}
+	if _, ok := c.Providers[provider]; !ok {
+		return fmt.Errorf("unknown provider %q, defined are: %s", provider, strings.Join(c.ProviderNames(), ", "))
+	}
+	return nil
+}
+
+// validateBaseURL checks the address of the endpoint. Errors never quote it,
+// because it could contain a password.
+func validateBaseURL(s string) error {
+	u, err := url.Parse(s)
+	switch {
+	case err != nil || u.Hostname() == "" || (u.Scheme != "https" && u.Scheme != "http"):
+		return errors.New("must be a URL like https://example.com/v1")
+	case u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "":
+		return errors.New("must not contain a user, a password, a query or a fragment")
+	case u.Scheme == "http" && !isLoopback(u.Hostname()):
+		return errors.New("must start with https:// (http:// is only for a server on this computer)")
+	}
+	return nil
+}
+
+// ProviderNames returns the names of all providers in ascending order.
+func (c *Config) ProviderNames() []string {
+	return slices.Sorted(maps.Keys(c.Providers))
+}
+
+// UsedProviders returns the names of the providers that the actions use, in
+// ascending order. Without actions it returns all.
+func (c *Config) UsedProviders() []string {
+	if len(c.Actions) == 0 {
+		return c.ProviderNames()
+	}
+	used := map[string]bool{}
+	for _, a := range c.Actions {
+		used[a.Provider] = true
+	}
+	return slices.Sorted(maps.Keys(used))
+}
+
 // ActionKeys returns the configured action keys in ascending order.
 func (c *Config) ActionKeys() []string {
 	keys := make([]string, 0, len(c.Actions))
@@ -248,13 +350,20 @@ func (c *Config) ActionKeys() []string {
 	return keys
 }
 
-// Price returns the price of a model, if there is one.
-func (c *Config) Price(model string) (Price, bool) {
-	p, ok := c.Prices[model]
+// Price returns the price of a model, if there is one. The built-in prices
+// apply only to the official Anthropic API.
+func (c *Config) Price(provider, model string) (Price, bool) {
+	if p, ok := c.Prices[provider+"/"+model]; ok {
+		return p, true
+	}
+	if p := c.Providers[provider]; p.Type != TypeAnthropic || p.BaseURL != "" {
+		return Price{}, false
+	}
+	p, ok := DefaultPrices[model]
 	return p, ok
 }
 
-// Action returns the action for a digit, with model, max_tokens and effort resolved.
+// Action returns the action for a digit.
 func (c *Config) Action(key string) (Action, bool) {
 	a, ok := c.Actions[key]
 	return a, ok

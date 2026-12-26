@@ -4,21 +4,22 @@ import "testing"
 
 func TestKeyFromEvent(t *testing.T) {
 	tests := []struct {
-		name string
-		data any
-		want string
+		name          string
+		data          any
+		provider, key string
 	}{
-		{"map", map[string]any{"key": "sk-1"}, "sk-1"},
-		{"wrapped in a list", []any{map[string]any{"key": "sk-2"}}, "sk-2"},
-		{"no key", map[string]any{"other": "x"}, ""},
-		{"wrong type", map[string]any{"key": 5}, ""},
-		{"nil", nil, ""},
-		{"string", "sk-3", ""},
-		{"empty list", []any{}, ""},
+		{"map", map[string]any{"provider": "anthropic", "key": "sk-1"}, "anthropic", "sk-1"},
+		{"wrapped in a list", []any{map[string]any{"provider": "work", "key": "sk-2"}}, "work", "sk-2"},
+		{"no provider", map[string]any{"key": "sk-3"}, "", "sk-3"},
+		{"no key", map[string]any{"provider": "anthropic"}, "anthropic", ""},
+		{"wrong type", map[string]any{"provider": 1, "key": 5}, "", ""},
+		{"nil", nil, "", ""},
+		{"string", "sk-3", "", ""},
+		{"empty list", []any{}, "", ""},
 	}
 	for _, tt := range tests {
-		if got := keyFromEvent(tt.data); got != tt.want {
-			t.Errorf("%s: got %q, want %q", tt.name, got, tt.want)
+		if p, k := keyFromEvent(tt.data); p != tt.provider || k != tt.key {
+			t.Errorf("%s: got (%q, %q), want (%q, %q)", tt.name, p, k, tt.provider, tt.key)
 		}
 	}
 }
@@ -41,6 +42,14 @@ func TestIDFromEvent(t *testing.T) {
 		got, ok := idFromEvent(tt.data)
 		if got != tt.want || ok != tt.ok {
 			t.Errorf("%s: got (%d, %v), want (%d, %v)", tt.name, got, ok, tt.want, tt.ok)
+		}
+	}
+}
+
+func TestKeyWindowHeight(t *testing.T) {
+	for n, want := range map[int]int{0: 400, 1: 400, 2: 424, 5: 496, 9: 496} {
+		if got := keyWindowHeightFor(KeyStatePayload{Providers: make([]KeyProvider, n)}); got != want {
+			t.Errorf("%d providers: height = %d, want %d", n, got, want)
 		}
 	}
 }

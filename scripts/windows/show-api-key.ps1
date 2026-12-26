@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Shows the Anthropic API key that Spellcast stored in the Windows Credential Manager.
+    Shows an API key that Spellcast stored in the Windows Credential Manager.
 
 .DESCRIPTION
-    Spellcast stores the key as the generic credential "spellcast:anthropic-api-key",
+    Spellcast stores a key as the generic credential "spellcast:<provider>-api-key",
     with the key as UTF-8 text. The Credential Manager window reads such a value as
     UTF-16 and shows unreadable characters, so use this script to read it.
 
@@ -14,20 +14,22 @@
     Copy the key to the clipboard instead of printing it, so it does not stay in the
     terminal's scrollback. Remember to clear the clipboard afterwards.
 
-.PARAMETER Target
-    The credential name. The default is the one Spellcast uses.
+.PARAMETER Provider
+    The name of the provider in config.yaml. The default is "anthropic".
 
 .EXAMPLE
     powershell -File scripts\windows\show-api-key.ps1
 
 .EXAMPLE
-    powershell -File scripts\windows\show-api-key.ps1 -Copy
+    powershell -File scripts\windows\show-api-key.ps1 -Provider work -Copy
 #>
 [CmdletBinding()]
 param(
     [switch]$Copy,
-    [string]$Target = "spellcast:anthropic-api-key"
+    [string]$Provider = "anthropic"
 )
+
+$Target = "spellcast:$Provider-api-key"
 
 Add-Type -TypeDefinition @'
 using System;

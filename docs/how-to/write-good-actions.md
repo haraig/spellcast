@@ -30,11 +30,11 @@ Write rules, not steps. A step like "First decide the language" can make the mod
 
 ## Give notes a line format
 
-With `output: plain`, Spellcast tells the model not to use Markdown, so it may drop the dashes of a list. Give the exact form instead: one per line in the form "- word: when to use it", with no heading or lead-in.
+With `output: plain`, Spellcast tells the model not to add Markdown, so it may leave out the dashes of a list. Give the exact form instead: one per line in the form "- word: when to use it", with no heading or lead-in.
 
 ## Pick the model and effort per action
 
-The default model (Haiku) is fast and cheap. Where the wording matters, as in translations and rewrites, set a stronger model on that action only (`model: claude-sonnet-5-5`).
+Haiku (`model: anthropic/claude-haiku-5-5`) is fast and cheap. Where the wording matters, as in translations and rewrites, use a stronger model (`model: anthropic/claude-sonnet-5-5`). An action can also use [another provider](use-other-providers.md).
 
 `effort` sets how much the model thinks before it answers. Short texts rarely need much: `low` keeps the answer fast, and `medium` suits rewrites where style matters. Without `effort` the model uses its own default, which is slower (`high` for Sonnet).
 
@@ -44,17 +44,20 @@ The default model (Haiku) is fast and cheap. Where the wording matters, as in tr
 actions:
   "5":
     name: Formal
+    model: anthropic/claude-haiku-5-5
     prompt: >-
       Rewrite the text in a polite, formal tone. Keep the language and the meaning.
       Output only the rewritten text.
   "6":
     name: Reply
+    model: anthropic/claude-haiku-5-5
     notes: true
     prompt: >-
       Write a short, friendly reply to this message in its language.
       Output only the reply. Add one alternative reply as a note.
   "7":
     name: Summarize
+    model: anthropic/claude-haiku-5-5
     output: markdown
     prompt: >-
       Summarize the text in three bullet points in English.

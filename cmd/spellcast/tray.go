@@ -10,8 +10,8 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 
 	"spellcast"
-	"spellcast/internal/claude"
 	"spellcast/internal/config"
+	"spellcast/internal/llm"
 	"spellcast/internal/usage"
 )
 
@@ -33,13 +33,14 @@ func (n *notifier) Notify(id, title, body string) {
 	}
 }
 
-// NotifyNoKey tells the user that requests cannot work yet.
-func (n *notifier) NotifyNoKey(err error) {
-	if errors.Is(err, claude.ErrNoAPIKey) {
-		n.Notify("no-api-key", "Spellcast: no API key", "Use the tray menu: Set API key…")
+// NotifyNoKey tells the user that requests to a provider cannot work yet.
+func (n *notifier) NotifyNoKey(provider string, err error) {
+	id := "no-api-key-" + provider
+	if errors.Is(err, llm.ErrNoAPIKey) {
+		n.Notify(id, fmt.Sprintf("Spellcast: no API key for %q", provider), "Use the tray menu: Set API key…")
 		return
 	}
-	n.Notify("no-api-key", "Spellcast: cannot read the API key", err.Error())
+	n.Notify(id, fmt.Sprintf("Spellcast: cannot read the API key for %q", provider), err.Error())
 }
 
 // tray owns the tray icon and its menu.
@@ -59,8 +60,8 @@ type tray struct {
 	mu  sync.Mutex
 	cfg *config.Config
 
-	// hasKey reports whether requests can work (a key from the credential
-	// store or ANTHROPIC_API_KEY). Without one, "Set API key…" comes first.
+	// hasKey reports whether requests can work: every provider that the config
+	// uses has a key, or needs none. If not, "Set API key…" comes first.
 	hasKey func() bool
 
 	// Running totals, shown as read-only entries once there are any.

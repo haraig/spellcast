@@ -160,6 +160,7 @@ footer {
 
 .error {
   color: var(--error);
+  white-space: pre-line; /* a message can have a "Details:" line */
 }
 
 .spinner {
@@ -310,6 +311,11 @@ button:disabled {
   height: 100%;
 }
 
+/* Only the message gives way when the window is too small, and then scrolls. */
+#apikey-form > :not(#apikey-message) {
+  flex-shrink: 0;
+}
+
 #apikey-view h1 {
   font-size: 1.15em;
   margin: 0 0 4px;
@@ -320,7 +326,7 @@ button:disabled {
   margin: 10px 0 4px;
 }
 
-#apikey-view input {
+#apikey-view input[type="password"] {
   width: 100%;
   box-sizing: border-box;
   font: inherit;
@@ -348,8 +354,25 @@ button:disabled {
   padding-top: 10px;
 }
 
+#apikey-choice {
+  max-height: 120px; /* five providers, see keyWindowMaxRows in internal/ui/apikey.go */
+  overflow-y: auto;
+}
+
+#apikey-choice label {
+  margin: 2px 0;
+}
+
+#apikey-info {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 #apikey-message {
   min-height: 1.3em;
+  overflow-y: auto; /* a long error of an endpoint must not push the buttons out */
+  overflow-wrap: anywhere;
 }
 
 #apikey-message.ok {

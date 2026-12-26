@@ -7,6 +7,9 @@ import (
 	"testing"
 )
 
+// one defines a provider "a", so that a test only needs what it is about.
+const one = "providers: {a: {type: anthropic}}\n"
+
 func TestParseDefaultYAML(t *testing.T) {
 	c, err := Parse([]byte(DefaultYAML))
 	if err != nil {
@@ -16,13 +19,13 @@ func TestParseDefaultYAML(t *testing.T) {
 		t.Fatalf("action keys = %v", got)
 	}
 	a, _ := c.Action("1")
-	if a.Model != "claude-sonnet-5-5" || a.Effort != "low" || a.MaxTokens != DefaultMaxTokens || a.Output != OutputPlain || !a.Notes {
+	if a.Provider != "anthropic" || a.Model != "claude-sonnet-5-5" || a.Effort != "low" || a.MaxTokens != DefaultMaxTokens || a.Output != OutputPlain || !a.Notes {
 		t.Errorf("action 1 not resolved: %+v", a)
 	}
 	if a, _ := c.Action("2"); a.Model != "claude-sonnet-5-5" || a.Effort != "medium" || !a.Notes {
 		t.Errorf("action 2 = %+v", a)
 	}
-	if a, _ := c.Action("3"); a.Model != DefaultModel || a.Effort != "low" || a.Output != OutputMarkdown {
+	if a, _ := c.Action("3"); a.Model != "claude-haiku-5-5" || a.Effort != "low" || a.Output != OutputMarkdown {
 		t.Errorf("action 3 = %+v", a)
 	}
 	if len(c.Replace.Deny.Windows) != 4 {
@@ -30,31 +33,34 @@ func TestParseDefaultYAML(t *testing.T) {
 	}
 }
 
-func TestParseEmptyUsesDefaults(t *testing.T) {
-	c, err := Parse(nil)
+func TestDefaults(t *testing.T) {
+	c, err := Parse([]byte(one + `actions: {"1": {name: A, prompt: p, model: a/m}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Model != DefaultModel || c.MaxTokens != DefaultMaxTokens {
-		t.Errorf("defaults not applied: %+v", c)
+	if a, _ := c.Action("1"); a.MaxTokens != DefaultMaxTokens || a.Effort != "" || a.Output != OutputPlain {
+		t.Errorf("action = %+v", a)
 	}
-	if len(c.Actions) != 0 {
-		t.Errorf("actions = %v", c.Actions)
+	if len(c.Replace.Deny.Windows) == 0 {
+		t.Error("no default deny list")
 	}
 }
 
 func TestParseInvalid(t *testing.T) {
+	action := func(s string) string { return one + `actions: {"1": {name: A, prompt: p, model: a/m, ` + s + `}}` }
 	tests := []struct{ name, yaml, want string }{
-		{"unknown key", "modle: x", "modle"},
+		{"empty file", "", "at least one provider"},
+		{"unknown key", one + "modle: x", "modle"},
+		{"no global model", one + "model: a/m", `unknown key "model"`},
 		{"bad yaml", "model: [", "config:"},
-		{"negative max_tokens", "max_tokens: -1", "max_tokens"},
-		{"action key 0", `actions: {"0": {name: A, prompt: p}}`, "digit"},
-		{"action key 10", `actions: {"10": {name: A, prompt: p}}`, "digit"},
-		{"action no name", `actions: {"1": {prompt: p}}`, "name is required"},
-		{"action no prompt", `actions: {"1": {name: A}}`, "prompt is required"},
-		{"action bad output", `actions: {"1": {name: A, prompt: p, output: html}}`, "output"},
-		{"bad effort", "effort: fast", "effort must be one of"},
-		{"action bad effort", `actions: {"1": {name: A, prompt: p, effort: Low}}`, "actions.1: effort"},
+		{"action key 0", one + `actions: {"0": {name: A, prompt: p, model: a/m}}`, "digit"},
+		{"action key 10", one + `actions: {"10": {name: A, prompt: p, model: a/m}}`, "digit"},
+		{"action no name", one + `actions: {"1": {prompt: p, model: a/m}}`, "name is required"},
+		{"action no prompt", one + `actions: {"1": {name: A, model: a/m}}`, "prompt is required"},
+		{"action no model", one + `actions: {"1": {name: A, prompt: p}}`, "actions.1: model is required"},
+		{"action bad output", action("output: html"), "output"},
+		{"action negative max_tokens", action("max_tokens: -1"), "actions.1: max_tokens"},
+		{"action bad effort", action("effort: Low"), "actions.1: effort"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -68,35 +74,46 @@ func TestParseInvalid(t *testing.T) {
 
 func TestPrices(t *testing.T) {
 	c, err := Parse([]byte(`
+providers:
+  anthropic: {type: anthropic}
+  proxy: {type: anthropic, base_url: https://example.com}
+  work: {type: openai, base_url: https://example.com/v1}
+  local: {type: openai, base_url: http://localhost:1/v1}
 prices:
-  my-model: {input: 1.5, output: 7.5}
-  claude-haiku-5-5: {input: 0.2, output: 1}
+  anthropic/claude-haiku-5-5: {input: 0.2, output: 1}
+  work/vendor/my-model:v1: {input: 1.5, output: 7.5}
+  local/vendor/my-model:v1: {input: 0, output: 0}
 `))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p, ok := c.Price("my-model"); !ok || p.Input != 1.5 || p.Output != 7.5 {
-		t.Errorf("my-model = %+v, %v", p, ok)
+	tests := []struct {
+		provider, model string
+		ok              bool
+		input           float64
+	}{
+		{"anthropic", "claude-haiku-5-5", true, 0.2}, // the config replaces the built-in price
+		{"anthropic", "claude-sonnet-5-5", true, 2},  // the others stay
+		{"anthropic", "unknown", false, 0},
+		{"work", "vendor/my-model:v1", true, 1.5}, // the same model, two prices
+		{"local", "vendor/my-model:v1", true, 0},
+		{"proxy", "claude-haiku-5-5", false, 0}, // another server, another bill
+		{"work", "claude-haiku-5-5", false, 0},
 	}
-	if p, _ := c.Price("claude-haiku-5-5"); p.Input != 0.2 || p.Output != 1 {
-		t.Errorf("the config replaces the default: %+v", p)
-	}
-	if p, ok := c.Price("claude-sonnet-5-5"); !ok || p.Input != 2 {
-		t.Errorf("other defaults stay: %+v, %v", p, ok)
-	}
-	if _, ok := c.Price("unknown"); ok {
-		t.Error("a model without a price must report none")
-	}
-	if len(DefaultPrices) != 3 {
-		t.Error("Parse must not change the defaults")
+	for _, tt := range tests {
+		if p, ok := c.Price(tt.provider, tt.model); ok != tt.ok || p.Input != tt.input {
+			t.Errorf("%s/%s = %+v, %v", tt.provider, tt.model, p, ok)
+		}
 	}
 	for name, in := range map[string]string{
-		"negative":   "prices: {m: {input: -1, output: 1}}",
-		"empty name": `prices: {"": {input: 1, output: 1}}`,
-		"typo":       "prices: {m: {inptu: 1}}",
-		"not a map":  "prices: 5",
+		"negative":         "prices: {a/m: {input: -1, output: 1}}",
+		"empty name":       `prices: {"": {input: 1, output: 1}}`,
+		"no provider":      "prices: {m: {input: 1, output: 1}}",
+		"unknown provider": "prices: {b/m: {input: 1, output: 1}}",
+		"typo":             "prices: {a/m: {inptu: 1}}",
+		"not a map":        "prices: 5",
 	} {
-		if _, err := Parse([]byte(in)); err == nil {
+		if _, err := Parse([]byte(one + in)); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
 	}
@@ -118,33 +135,11 @@ func TestUnknownKeyNamesKeyAndReference(t *testing.T) {
 	}
 }
 
-func TestEffort(t *testing.T) {
-	c, err := Parse([]byte(`
-effort: medium
-actions:
-  "1": {name: A, prompt: p, effort: low}
-  "2": {name: B, prompt: p}
-`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if a, _ := c.Action("1"); a.Effort != "low" {
-		t.Errorf("action 1 effort = %q", a.Effort)
-	}
-	if a, _ := c.Action("2"); a.Effort != "medium" {
-		t.Errorf("action 2 effort = %q, want the top-level value", a.Effort)
-	}
-	e, _ := Parse([]byte(`actions: {"1": {name: A, prompt: p}}`))
-	if a, _ := e.Action("1"); a.Effort != "" {
-		t.Errorf("effort without a key = %q, want empty", a.Effort)
-	}
-}
-
 func TestNotesOption(t *testing.T) {
-	c, err := Parse([]byte(`
+	c, err := Parse([]byte(one + `
 actions:
-  "1": {name: A, prompt: p, notes: true}
-  "2": {name: B, prompt: p}
+  "1": {name: A, prompt: p, model: a/m, notes: true}
+  "2": {name: B, prompt: p, model: a/m}
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -162,12 +157,12 @@ actions:
 }
 
 func TestInstructions(t *testing.T) {
-	c, err := Parse([]byte(`
+	c, err := Parse([]byte(one + `
 instructions: "  Never use em-dashes.\n"
 actions:
-  "1": {name: A, prompt: p}
-  "2": {name: B, prompt: p, use_instructions: false}
-  "3": {name: C, prompt: p, use_instructions: true}
+  "1": {name: A, prompt: p, model: a/m}
+  "2": {name: B, prompt: p, model: a/m, use_instructions: false}
+  "3": {name: C, prompt: p, model: a/m, use_instructions: true}
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -189,7 +184,7 @@ actions:
 }
 
 func TestInstructionsLimit(t *testing.T) {
-	ok := "instructions: " + strings.Repeat("ä", MaxInstructionsRunes) // runes, not bytes
+	ok := one + "instructions: " + strings.Repeat("ä", MaxInstructionsRunes) // runes, not bytes
 	if _, err := Parse([]byte(ok)); err != nil {
 		t.Errorf("exactly at the limit: %v", err)
 	}
@@ -200,8 +195,8 @@ func TestInstructionsLimit(t *testing.T) {
 }
 
 func TestParseReportsAllErrors(t *testing.T) {
-	_, err := Parse([]byte("max_tokens: -5\nactions: {\"0\": {name: A, prompt: p}}"))
-	if err == nil || !strings.Contains(err.Error(), "max_tokens") || !strings.Contains(err.Error(), "digit") {
+	_, err := Parse([]byte("instructions: " + strings.Repeat("x", MaxInstructionsRunes+1) + "\nactions: {\"0\": {name: A, prompt: p}}"))
+	if err == nil || !strings.Contains(err.Error(), "instructions") || !strings.Contains(err.Error(), "digit") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -223,14 +218,18 @@ func TestLoadCreatesDefaultFile(t *testing.T) {
 
 func TestLoadKeepsExistingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "config.yaml")
-	if err := os.WriteFile(path, []byte("model: claude-opus-5-5\n"), 0o644); err != nil {
+	const content = one + "instructions: Be brief.\n"
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	c, err := Load(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Model != "claude-opus-5-5" {
-		t.Errorf("model = %q", c.Model)
+	if c.Instructions != "Be brief." {
+		t.Errorf("instructions = %q", c.Instructions)
+	}
+	if data, err := os.ReadFile(path); err != nil || string(data) != content {
+		t.Errorf("the file was changed: %q, %v", data, err)
 	}
 }

@@ -11,8 +11,10 @@ New here? Start with the [README](../README.md). To contribute, see [CONTRIBUTIN
 - [Install Spellcast](how-to/install-spellcast.md)
 - [Update Spellcast](how-to/update-spellcast.md)
 - [Set up the development environment (WSL2, Linux, macOS)](how-to/set-up-dev-environment.md)
+- [Upgrade Wails](how-to/upgrade-wails.md)
 - [Build and run spellcast](how-to/build-and-run.md)
-- [Set the Anthropic API key](how-to/set-the-api-key.md)
+- [Set the API keys](how-to/set-the-api-key.md)
+- [Use other providers](how-to/use-other-providers.md)
 - [Use the built-in hotkeys](how-to/use-the-built-in-hotkeys.md)
 - [Check what Spellcast costs](how-to/check-your-spending.md)
 - [Replace the selected text with the answer](how-to/replace-the-selected-text.md)
@@ -34,7 +36,7 @@ New here? Start with the [README](../README.md). To contribute, see [CONTRIBUTIN
 
 ## Explanation
 - [Architecture overview](explanation/architecture.md)
-- [How a request to Claude works](explanation/how-a-request-works.md)
+- [How a request works](explanation/how-a-request-works.md)
 - [The keyboard hook and security](explanation/keyboard-hook-and-security.md)
 - [How Replace works](explanation/how-replace-works.md)
 - [How the result window is placed](explanation/result-window-placement.md)

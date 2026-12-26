@@ -63,8 +63,8 @@ func main() {
 	// onSecondInstance runs in the first instance when Spellcast is started
 	// again. It is set once the app is ready (it needs the platform).
 	var onSecondInstance func(secondAction)
-	claudeClient := &clientHolder{}
-	claudeClient.Reload()
+	clients := newClientHolder(store.Get)
+	clients.Reload()
 
 	// Empty on error: Wails then uses its default folder.
 	webviewDir, err := webviewDataDir()
@@ -138,13 +138,13 @@ func main() {
 	var session *core.Core // created below; the tray entries need it
 
 	t := newTray(app)
-	t.hasKey = func() bool { _, err := claudeClient.Client(); return err == nil }
+	t.hasKey = func() bool { return len(clients.Missing()) == 0 }
 
 	// API key window: hidden until "Set API key…". A saved key changes the menu.
-	keyWindow := ui.NewAPIKeyWindow(app, func(key string) (string, error) {
-		msg, err := claudeClient.SaveKey(key)
+	keyWindow := ui.NewAPIKeyWindow(app, func(provider, key string) ui.KeyResultPayload {
+		res := clients.SaveKey(provider, key)
 		t.Refresh()
-		return msg, err
+		return res
 	})
 
 	t.onShowLast = func() {
@@ -169,7 +169,7 @@ func main() {
 	})
 	t.onAbout = about.Show
 	t.onRemove = func() { confirmRemove(app, remove) }
-	t.onSetAPIKey = func() { keyWindow.Show(claudeClient.Source()) }
+	t.onSetAPIKey = func() { keyWindow.Show(clients.KeyState()) }
 	t.onOpenConfig = func() { openFile(app, configPath) }
 	t.onOpenLog = func() { openFile(app, logPath) }
 	t.onReload = func() {
@@ -179,7 +179,7 @@ func main() {
 			notify.Notify("config-error", "Spellcast: config not reloaded", err.Error())
 			return
 		}
-		claudeClient.Reload()
+		clients.Reload()
 		t.SetConfig(cfg)
 		slog.Info("config reloaded", "actions", len(cfg.Actions))
 		notify.Notify("config-reloaded", "Spellcast", "Config reloaded.")
@@ -194,9 +194,9 @@ func main() {
 	resultWindow := ui.NewResultWindow(app, plat, filepath.Join(filepath.Dir(configPath), "window.json"))
 	session = core.New(resultWindow, func(key string) (config.Action, bool) {
 		return store.Get().Action(key)
-	}, claudeClient.Client, plat)
-	tracker := usage.NewTracker(filepath.Join(filepath.Dir(configPath), "usage.json"), func(model string) (config.Price, bool) {
-		return store.Get().Price(model)
+	}, clients.Client, plat)
+	tracker := usage.NewTracker(filepath.Join(filepath.Dir(configPath), "usage.json"), func(provider, model string) (config.Price, bool) {
+		return store.Get().Price(provider, model)
 	})
 	session.SetUsage(tracker)
 	tracker.OnChange(t.SetUsage)
@@ -216,8 +216,8 @@ func main() {
 		if loadErr != nil {
 			notify.Notify("config-error", "Spellcast: config invalid, using defaults", loadErr.Error())
 		}
-		if _, err := claudeClient.Client(); err != nil {
-			notify.NotifyNoKey(err)
+		for provider, err := range clients.Missing() {
+			notify.NotifyNoKey(provider, err)
 		}
 		resultWindow.WatchForeground(ctx) // on top of the source window only
 		startHotkeys(ctx, store, plat, notify, triggers)

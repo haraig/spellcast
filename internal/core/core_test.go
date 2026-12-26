@@ -5,13 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"log/slog"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
-	"spellcast/internal/claude"
 	"spellcast/internal/config"
+	"spellcast/internal/llm"
 	"spellcast/internal/platform"
 )
 
@@ -81,15 +82,15 @@ func (f *fakeUI) waitFor(t *testing.T, prefix string) {
 // fakeStreamer answers from a script.
 type fakeStreamer struct {
 	mu       sync.Mutex
-	requests []claude.Request
-	script   func(ctx context.Context, req claude.Request, out chan<- claude.Event)
+	requests []llm.Request
+	script   func(ctx context.Context, req llm.Request, out chan<- llm.Event)
 }
 
-func (f *fakeStreamer) Stream(ctx context.Context, req claude.Request) <-chan claude.Event {
+func (f *fakeStreamer) Stream(ctx context.Context, req llm.Request) <-chan llm.Event {
 	f.mu.Lock()
 	f.requests = append(f.requests, req)
 	f.mu.Unlock()
-	out := make(chan claude.Event, 8)
+	out := make(chan llm.Event, 8)
 	go func() {
 		defer close(out)
 		f.script(ctx, req, out)
@@ -180,13 +181,13 @@ func start(t *testing.T, ui UI, client ClientFunc, p ...platform.Platform) (*Cor
 }
 
 func TestStreamsAnswerToUI(t *testing.T) {
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "Hel"}
-		out <- claude.Event{Kind: claude.KindDelta, Text: "lo"}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "Hel"}
+		out <- llm.Event{Kind: llm.KindDelta, Text: "lo"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	ui := newFakeUI()
-	_, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 
 	in <- trigger("9", "ignored", "X.EXE") // unknown action: nothing happens
 	in <- trigger("3", "Grüße 👋", "NOTEPAD.EXE")
@@ -207,23 +208,23 @@ func TestStreamsAnswerToUI(t *testing.T) {
 
 func TestNewTriggerCancelsRunningRequest(t *testing.T) {
 	first := make(chan struct{}) // closed when the first request sees its cancellation
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
 		if req.Text == "one" {
-			out <- claude.Event{Kind: claude.KindDelta, Text: "old"}
+			out <- llm.Event{Kind: llm.KindDelta, Text: "old"}
 			<-ctx.Done()
 			close(first)
 			// A late event from the cancelled request must not reach the UI.
 			select {
-			case out <- claude.Event{Kind: claude.KindDelta, Text: "LATE"}:
+			case out <- llm.Event{Kind: llm.KindDelta, Text: "LATE"}:
 			default:
 			}
 			return
 		}
-		out <- claude.Event{Kind: claude.KindDelta, Text: "new"}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+		out <- llm.Event{Kind: llm.KindDelta, Text: "new"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	ui := newFakeUI()
-	_, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 
 	in <- trigger("1", "one", "A.EXE")
 	ui.waitFor(t, "delta 1 old")
@@ -245,13 +246,13 @@ func TestNewTriggerCancelsRunningRequest(t *testing.T) {
 
 func TestCancelStopsRequest(t *testing.T) {
 	cancelled := make(chan struct{})
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "x"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "x"}
 		<-ctx.Done()
 		close(cancelled)
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 
 	in <- trigger("1", "text", "A.EXE")
 	ui.waitFor(t, "delta 1 x")
@@ -271,7 +272,7 @@ func TestCancelStopsRequest(t *testing.T) {
 
 func TestNoAPIKey(t *testing.T) {
 	ui := newFakeUI()
-	_, in := start(t, ui, func() (claude.Streamer, error) { return nil, claude.ErrNoAPIKey })
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return nil, llm.ErrNoAPIKey })
 	in <- trigger("1", "text", "A.EXE")
 	ui.waitFor(t, "fail")
 	if got := ui.snapshot()[1]; !strings.Contains(got, "No API key") || !strings.Contains(got, "Set API key") {
@@ -281,7 +282,7 @@ func TestNoAPIKey(t *testing.T) {
 
 func TestKeyStoreFailure(t *testing.T) {
 	ui := newFakeUI()
-	_, in := start(t, ui, func() (claude.Streamer, error) { return nil, errors.New("store locked") })
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return nil, errors.New("store locked") })
 	in <- trigger("1", "text", "A.EXE")
 	ui.waitFor(t, "fail")
 	if got := ui.snapshot()[1]; !strings.Contains(got, "store locked") {
@@ -289,12 +290,40 @@ func TestKeyStoreFailure(t *testing.T) {
 	}
 }
 
+func TestClientOfTheActionsProvider(t *testing.T) {
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
+	}}
+	client := func(provider string) (llm.Streamer, error) {
+		if provider == "work" {
+			return nil, llm.ErrNoAPIKey
+		}
+		return fs, nil
+	}
+	action := func(key string) (config.Action, bool) {
+		return config.Action{Name: "A", Provider: map[string]string{"1": "anthropic", "2": "work"}[key]}, true
+	}
+	ui := newFakeUI()
+	c := New(ui, action, client, okPlatform())
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	in := make(chan Trigger)
+	go c.Run(ctx, in)
+	in <- trigger("1", "text", "A.EXE")
+	ui.waitFor(t, "done 1")
+	in <- trigger("2", "text", "A.EXE")
+	ui.waitFor(t, "fail 2 No API key for \"work\"")
+	if len(fs.requests) != 1 {
+		t.Errorf("requests = %+v", fs.requests)
+	}
+}
+
 func TestRequestError(t *testing.T) {
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindError, Err: errors.New("boom")}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindError, Err: errors.New("boom")}
 	}}
 	ui := newFakeUI()
-	_, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 	in <- trigger("1", "text", "A.EXE")
 	ui.waitFor(t, "fail")
 	if got := ui.snapshot()[1]; !strings.HasPrefix(got, "fail 1 ") || !strings.Contains(got, "boom") {
@@ -302,12 +331,33 @@ func TestRequestError(t *testing.T) {
 	}
 }
 
-func TestStreamEndingWithoutDone(t *testing.T) {
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "partial"}
+// The message is for the window only: it can quote the user's text.
+func TestRequestErrorMessageIsShownButNotLogged(t *testing.T) {
+	var log strings.Builder
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindError, Message: "rejected: my secret", Err: errors.New("HTTP 400")}
 	}}
 	ui := newFakeUI()
-	_, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
+	in <- trigger("1", "my secret", "A.EXE")
+	ui.waitFor(t, "fail")
+	if got := ui.snapshot()[1]; got != "fail 1 rejected: my secret" {
+		t.Errorf("message = %q", got)
+	}
+	if got := log.String(); strings.Contains(got, "my secret") || !strings.Contains(got, "HTTP 400") {
+		t.Errorf("log = %q", got)
+	}
+}
+
+func TestStreamEndingWithoutDone(t *testing.T) {
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "partial"}
+	}}
+	ui := newFakeUI()
+	_, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 	in <- trigger("1", "text", "A.EXE")
 	ui.waitFor(t, "fail")
 }
@@ -340,12 +390,12 @@ func waitDone(t *testing.T, done <-chan struct{}) {
 // finishedSession runs one trigger to the end.
 func finishedSession(t *testing.T, p *fakePlatform, action, selection, answer string) (*Core, *fakeUI, chan<- Trigger) {
 	t.Helper()
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: answer}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: answer}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, p)
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, p)
 	in <- trigger(action, selection, "NOTEPAD.EXE")
 	ui.waitFor(t, "done")
 	return c, ui, in
@@ -355,12 +405,12 @@ func TestReplaceAdaptsTextAndHidesWindowFirst(t *testing.T) {
 	p := okPlatform()
 	var ui *fakeUI
 	p.uiAtReplace = func() []string { return ui.snapshot() }
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "\nPrint it\nagain \n"}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "\nPrint it\nagain \n"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	ui = newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, p)
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, p)
 	in <- trigger("1", "print it\r\nagain\r\n", "CODE.EXE") // CRLF, trailing line break
 	ui.waitFor(t, "done")
 
@@ -381,17 +431,17 @@ func TestReplaceAdaptsTextAndHidesWindowFirst(t *testing.T) {
 
 func TestSessionNotes(t *testing.T) {
 	pieces := []string{"Hello wor", "ld\n-", "-", "-\n", "Alt", ": Hi\n"}
-	var req claude.Request
-	fs := &fakeStreamer{script: func(ctx context.Context, r claude.Request, out chan<- claude.Event) {
+	var req llm.Request
+	fs := &fakeStreamer{script: func(ctx context.Context, r llm.Request, out chan<- llm.Event) {
 		req = r
 		for _, p := range pieces {
-			out <- claude.Event{Kind: claude.KindDelta, Text: p}
+			out <- llm.Event{Kind: llm.KindDelta, Text: p}
 		}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	p := okPlatform()
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, p)
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, p)
 	c.action = func(string) (config.Action, bool) {
 		return config.Action{Name: "A", Prompt: "p", Notes: true}, true
 	}
@@ -421,12 +471,12 @@ func TestSessionNotes(t *testing.T) {
 }
 
 func TestShowLastReplaysNotes(t *testing.T) {
-	fs := &fakeStreamer{script: func(ctx context.Context, r claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "A\n---\nB"}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+	fs := &fakeStreamer{script: func(ctx context.Context, r llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "A\n---\nB"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, okPlatform())
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, okPlatform())
 	c.action = func(string) (config.Action, bool) {
 		return config.Action{Name: "A", Prompt: "p", Notes: true}, true
 	}
@@ -440,13 +490,13 @@ func TestShowLastReplaysNotes(t *testing.T) {
 }
 
 func TestRequestCarriesInstructions(t *testing.T) {
-	var got claude.Request
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
+	var got llm.Request
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
 		got = req
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, okPlatform())
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, okPlatform())
 	_ = c
 	c.action = func(string) (config.Action, bool) {
 		return config.Action{Name: "A", Prompt: "p", Instructions: "Be brief."}, true
@@ -513,15 +563,15 @@ func TestReplaceNotPossible(t *testing.T) {
 func TestReplaceIgnoredForStaleOrUnfinishedSession(t *testing.T) {
 	p := okPlatform()
 	block := make(chan struct{})
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "partial"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "partial"}
 		select {
 		case <-block:
 		case <-ctx.Done():
 		}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, p)
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, p)
 	t.Cleanup(func() { close(block) })
 	in <- trigger("1", "x", "A.EXE")
 	ui.waitFor(t, "delta 1 partial")
@@ -535,11 +585,11 @@ func TestReplaceIgnoredForStaleOrUnfinishedSession(t *testing.T) {
 
 func TestReplaceIgnoredWithoutAnswer(t *testing.T) {
 	p := okPlatform()
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "refusal"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "refusal"}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, p)
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, p)
 	in <- trigger("1", "x", "A.EXE")
 	ui.waitFor(t, "done")
 	c.Replace(1)
@@ -586,7 +636,7 @@ func TestShowLastWithoutSession(t *testing.T) {
 
 func TestShowLastAfterFailure(t *testing.T) {
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return nil, claude.ErrNoAPIKey })
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return nil, llm.ErrNoAPIKey })
 	in <- trigger("1", "x", "A.EXE")
 	ui.waitFor(t, "fail")
 	before := len(ui.snapshot())
@@ -599,17 +649,17 @@ func TestShowLastAfterFailure(t *testing.T) {
 
 func TestShowLastWhileRunning(t *testing.T) {
 	release := make(chan struct{})
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "one "}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "one "}
 		select {
 		case <-release:
-			out <- claude.Event{Kind: claude.KindDelta, Text: "two"}
-			out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn"}
+			out <- llm.Event{Kind: llm.KindDelta, Text: "two"}
+			out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn"}
 		case <-ctx.Done():
 		}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 	in <- trigger("1", "x", "A.EXE")
 	ui.waitFor(t, "delta 1 one")
 
@@ -628,12 +678,12 @@ func TestShowLastWhileRunning(t *testing.T) {
 
 func TestShowLastAfterCancel(t *testing.T) {
 	p := okPlatform()
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "half"}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "half"}
 		<-ctx.Done()
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil }, p)
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil }, p)
 	in <- trigger("1", "x", "A.EXE")
 	ui.waitFor(t, "delta 1 half")
 	c.Cancel()
@@ -668,7 +718,7 @@ type fakeUsage struct {
 	calls []string
 }
 
-func (f *fakeUsage) Record(model, action string, u claude.Usage) string {
+func (f *fakeUsage) Record(provider, model, action string, u llm.Usage) string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, fmt.Sprintf("%s/%s/%d/%d", model, action, u.InputTokens, u.OutputTokens))
@@ -682,12 +732,12 @@ func (f *fakeUsage) callsCopy() []string {
 }
 
 func TestFinishedRequestIsCountedAndShown(t *testing.T) {
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "Hallo"}
-		out <- claude.Event{Kind: claude.KindDone, StopReason: "end_turn", Usage: claude.Usage{InputTokens: 312, OutputTokens: 187}}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "Hallo"}
+		out <- llm.Event{Kind: llm.KindDone, StopReason: "end_turn", Usage: llm.Usage{InputTokens: 312, OutputTokens: 187}}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 	rec := &fakeUsage{}
 	c.SetUsage(rec)
 	in <- trigger("1", "Hello", "NOTEPAD.EXE")
@@ -711,12 +761,12 @@ func TestFinishedRequestIsCountedAndShown(t *testing.T) {
 }
 
 func TestCancelledAndFailedRequestsAreNotCounted(t *testing.T) {
-	fs := &fakeStreamer{script: func(ctx context.Context, req claude.Request, out chan<- claude.Event) {
-		out <- claude.Event{Kind: claude.KindDelta, Text: "x"}
-		out <- claude.Event{Kind: claude.KindError, Err: errors.New("boom")}
+	fs := &fakeStreamer{script: func(ctx context.Context, req llm.Request, out chan<- llm.Event) {
+		out <- llm.Event{Kind: llm.KindDelta, Text: "x"}
+		out <- llm.Event{Kind: llm.KindError, Err: errors.New("boom")}
 	}}
 	ui := newFakeUI()
-	c, in := start(t, ui, func() (claude.Streamer, error) { return fs, nil })
+	c, in := start(t, ui, func(string) (llm.Streamer, error) { return fs, nil })
 	rec := &fakeUsage{}
 	c.SetUsage(rec)
 	in <- trigger("1", "Hello", "NOTEPAD.EXE")
