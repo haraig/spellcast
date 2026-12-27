@@ -3,6 +3,11 @@ package main
 import (
 	"reflect"
 	"testing"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"spellcast/internal/config"
 )
 
 func labels(items []menuItem) []string {
@@ -121,5 +126,42 @@ func TestMenuWithoutAutostartSupport(t *testing.T) {
 	settings, _ := find(buildMenu(menuState{HasKey: true}), "Settings")
 	if _, ok := find(settings.Sub, "Start with Windows"); ok {
 		t.Error("Start with Windows shown although the platform cannot do it")
+	}
+}
+
+// The click handlers run on the UI thread. A rebuild on another goroutine holds
+// the lock and waits for that thread, so the handlers must not wait for the lock.
+func TestRefreshBeforeOpenDoesNotWait(t *testing.T) {
+	cfg, err := config.Parse([]byte(config.DefaultYAML))
+	if err != nil {
+		t.Fatal(err)
+	}
+	reads := 0
+	tr := &tray{
+		app:       &application.App{},
+		icon:      &application.SystemTray{},
+		cfg:       cfg,
+		autostart: func() bool { reads++; return true },
+	}
+
+	tr.refreshBeforeOpen()
+	if reads != 1 {
+		t.Errorf("autostart state read %d times, want 1", reads)
+	}
+
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		tr.refreshBeforeOpen()
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("refreshBeforeOpen waits for a running rebuild")
+	}
+	if reads != 1 {
+		t.Errorf("menu rebuilt without the lock")
 	}
 }

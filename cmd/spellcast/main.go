@@ -74,7 +74,7 @@ func main() {
 
 	app := application.New(application.Options{
 		Name:        appName,
-		Description: "Process selected text with Claude",
+		Description: "Process selected text with AI",
 		// A second instance exits (exit code 0); the running one gets its command line.
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "com.spellcast.app",

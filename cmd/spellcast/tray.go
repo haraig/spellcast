@@ -76,7 +76,13 @@ func newTray(app *application.App) *tray {
 	t := &tray{app: app, icon: app.SystemTray.New()}
 	t.icon.SetIcon(spellcast.TrayIcon)
 	t.icon.SetTooltip("Spellcast")
-	t.icon.OnClick(t.icon.OpenMenu) // a left-click opens the same menu as a right-click
+	// A left-click opens the same menu as a right-click.
+	open := func() {
+		t.refreshBeforeOpen()
+		t.icon.OpenMenu()
+	}
+	t.icon.OnClick(open)
+	t.icon.OnRightClick(open)
 	return t
 }
 
@@ -155,6 +161,18 @@ func (t *tray) SetConfig(cfg *config.Config) {
 // Refresh rebuilds the menu, for example after the API key changed.
 func (t *tray) Refresh() {
 	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.rebuildLocked()
+}
+
+// refreshBeforeOpen rebuilds the menu for a click on the icon, because the
+// autostart state can change outside Spellcast (Task Manager). It runs on the
+// UI thread and must not wait for t.mu: a rebuild on another goroutine holds it
+// while it waits for the UI thread. The menu then opens as it is.
+func (t *tray) refreshBeforeOpen() {
+	if !t.mu.TryLock() {
+		return
+	}
 	defer t.mu.Unlock()
 	t.rebuildLocked()
 }

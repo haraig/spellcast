@@ -4,10 +4,15 @@ package platform
 
 import (
 	"bytes"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
+	"golang.org/x/sys/windows/registry"
 )
 
 func TestKeyInputSize(t *testing.T) {
@@ -201,14 +206,62 @@ func TestWriteTextRejectsNUL(t *testing.T) {
 	}
 }
 
-func TestAutostart(t *testing.T) {
-	// Another value name: the real "Spellcast" entry is never touched.
+// useTestAutostart switches to another value name: the real "Spellcast" entry
+// is never touched.
+func useTestAutostart(t *testing.T) {
+	t.Helper()
 	old := autostartKey
 	autostartKey = "SpellcastTestAutostart"
 	t.Cleanup(func() {
 		_ = windowsPlatform{}.SetAutostart(false)
 		autostartKey = old
 	})
+}
+
+// setStartupApproved writes what Windows records for the entry.
+func setStartupApproved(t *testing.T, data []byte) {
+	t.Helper()
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, startupApprovedKeyPath, registry.SET_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = k.Close() }()
+	if err := k.SetBinaryValue(autostartKey, data); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setRunValue(t *testing.T, value string) {
+	t.Helper()
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, runKeyPath, registry.SET_VALUE)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = k.Close() }()
+	if err := k.SetStringValue(autostartKey, value); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func autostartValueExists(t *testing.T, keyPath string) bool {
+	t.Helper()
+	k, err := registry.OpenKey(registry.CURRENT_USER, keyPath, registry.QUERY_VALUE)
+	if errors.Is(err, registry.ErrNotExist) {
+		return false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = k.Close() }()
+	_, _, err = k.GetValue(autostartKey, nil)
+	if err != nil && !errors.Is(err, registry.ErrNotExist) {
+		t.Fatal(err)
+	}
+	return err == nil
+}
+
+func TestAutostart(t *testing.T) {
+	useTestAutostart(t)
 
 	p := windowsPlatform{}
 	if err := p.SetAutostart(false); err != nil { // removing a missing value is fine
@@ -228,5 +281,92 @@ func TestAutostart(t *testing.T) {
 	}
 	if p.AutostartEnabled() {
 		t.Error("still enabled after SetAutostart(false)")
+	}
+}
+
+func TestAutostartTurnedOffInWindows(t *testing.T) {
+	useTestAutostart(t)
+	p := windowsPlatform{}
+	if err := p.SetAutostart(true); err != nil {
+		t.Fatal(err)
+	}
+
+	setStartupApproved(t, []byte{2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	if !p.AutostartEnabled() {
+		t.Error("not enabled although Windows records it as enabled")
+	}
+	setStartupApproved(t, []byte{3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8})
+	if p.AutostartEnabled() {
+		t.Error("enabled although it is turned off in Windows")
+	}
+
+	if err := p.SetAutostart(true); err != nil {
+		t.Fatal(err)
+	}
+	if !p.AutostartEnabled() {
+		t.Error("SetAutostart(true) does not turn it on again")
+	}
+	if autostartValueExists(t, startupApprovedKeyPath) {
+		t.Error("SetAutostart(true) leaves the StartupApproved value")
+	}
+
+	setStartupApproved(t, []byte{3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0})
+	if err := p.SetAutostart(false); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{runKeyPath, startupApprovedKeyPath} {
+		if autostartValueExists(t, path) {
+			t.Errorf("SetAutostart(false) leaves the value under %s", path)
+		}
+	}
+}
+
+func TestAutostartPath(t *testing.T) {
+	useTestAutostart(t)
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := filepath.Join(t.TempDir(), "spellcast.exe")
+	if err := os.WriteFile(other, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name, value string
+		want        bool
+	}{
+		{"this exe", `"` + exe + `"`, true},
+		{"other case", `"` + strings.ToUpper(exe) + `"`, true},
+		{"without quotes", exe, true},
+		{"another copy", `"` + other + `"`, false},
+		{"missing file", `"` + other + `.gone"`, false},
+		{"empty", "", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := os.Stat(strings.ToUpper(exe)); tt.name == "other case" && err != nil {
+				t.Skip("the test program is on a case-sensitive file system (WSL)")
+			}
+			setRunValue(t, tt.value)
+			if got := (windowsPlatform{}).AutostartEnabled(); got != tt.want {
+				t.Errorf("AutostartEnabled() = %v for %s, want %v", got, tt.value, tt.want)
+			}
+		})
+	}
+}
+
+func TestStartupDisabled(t *testing.T) {
+	for _, tt := range []struct {
+		data []byte
+		want bool
+	}{
+		{nil, false},
+		{[]byte{}, false},
+		{[]byte{1}, true},
+		{[]byte{2, 0, 0, 0}, false},
+		{[]byte{3, 0, 0, 0}, true},
+	} {
+		if got := startupDisabled(tt.data); got != tt.want {
+			t.Errorf("startupDisabled(%v) = %v, want %v", tt.data, got, tt.want)
+		}
 	}
 }

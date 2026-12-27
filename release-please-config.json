@@ -28,6 +28,8 @@
       "initial-version": "0.1.0",
       "extra-files": [
         { "type": "json", "path": "build/windows/info.json", "jsonpath": "$.fixed.file_version" },
+        { "type": "json", "path": "build/windows/info.json", "jsonpath": "$.fixed.product_version" },
+        { "type": "json", "path": "build/windows/info.json", "jsonpath": "$.info['0409'].FileVersion" },
         { "type": "json", "path": "build/windows/info.json", "jsonpath": "$.info['0409'].ProductVersion" }
       ]
     }

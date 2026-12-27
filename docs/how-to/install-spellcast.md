@@ -29,6 +29,6 @@ gh attestation verify .\spellcast.exe -R haraig/spellcast
 2. Double-click `spellcast.exe`. The exe is not code-signed, so Windows SmartScreen may show "Windows protected your PC". Choose **More info** > **Run anyway**. Windows asks only once per file.
 3. Look for the wand icon in the tray, then set your API key: see [Set the API keys](set-the-api-key.md).
 
-Keep the exe where it is once you have turned on **Start with Windows**: the autostart entry stores its full path, see [Start Spellcast with Windows](start-spellcast-with-windows.md).
+Keep the exe where it is once you have turned on **Start with Windows**: the autostart entry stores its full path. If you move the exe, tick the entry again, see [Start Spellcast with Windows](start-spellcast-with-windows.md).
 
 Next: [Your first 10 minutes with Spellcast](../tutorials/first-ten-minutes.md). To update later, see [Update Spellcast](update-spellcast.md).

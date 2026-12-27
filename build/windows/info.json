@@ -1,12 +1,14 @@
 {
 	"fixed": {
-		"file_version": "0.1.0"
+		"file_version": "0.1.0",
+		"product_version": "0.1.0"
 	},
 	"info": {
 		"0409": {
+			"FileVersion": "0.1.0",
 			"ProductVersion": "0.1.0",
 			"CompanyName": "Harald Aigner",
-			"FileDescription": "Process selected text with Claude",
+			"FileDescription": "Spellcast",
 			"LegalCopyright": "© 2026 Harald Aigner",
 			"ProductName": "Spellcast"
 		}
