@@ -18,7 +18,7 @@
         PublisherName="CN=spellcast"
         PublisherDisplayName="spellcast"
         Version="0.1.0.0"
-        PackageDescription="Process selected text with Claude">
+        PackageDescription="Process selected text with AI">
         <Capabilities>
             <Capability Name="runFullTrust" />
             
@@ -26,7 +26,7 @@
         <Applications>
             <Application
                 Id="com.spellcast.app"
-                Description="Process selected text with Claude"
+                Description="Process selected text with AI"
                 DisplayName="spellcast"
                 ExecutableName="spellcast.exe"
                 EntryPoint="Windows.FullTrustApplication">
@@ -43,7 +43,7 @@
             <Framework>false</Framework>
             <DisplayName>spellcast</DisplayName>
             <PublisherDisplayName>spellcast</PublisherDisplayName>
-            <Description>Process selected text with Claude</Description>
+            <Description>Process selected text with AI</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>
     </PackageInformation>

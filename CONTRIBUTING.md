@@ -39,6 +39,8 @@ Details: [Build and run Spellcast](docs/how-to/build-and-run.md).
 
 ## Pull requests
 
+Fork the repo, create a branch in your fork and open a pull request against `main`.
+
 - **Title:** in [Conventional Commits](https://www.conventionalcommits.org/) form, for example `fix: keep the clipboard when Replace fails` or `docs: explain the deny list`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `style`, `perf`, `chore`. A check enforces it.
 - **Merging:** pull requests are squash-merged, so the title becomes the commit message. Your single commits inside the PR can be named freely.
 - **CI** must be green: lint, the Windows tests, the portable tests on Linux and macOS, the frontend, and the security scan.
