@@ -39,4 +39,6 @@ For actions with `notes: true` the core splits the stream at the first line that
 
 ## Errors
 
+If a provider cannot be reached, the window says so after about 17 seconds: Spellcast makes up to three attempts and waits 5 seconds for each connection (and 5 more for its encryption, if the server accepts the connection but does not go on). Only the connection has a time limit. The answer has none, because a slow model can take minutes.
+
 API and network errors are turned into short messages (see [Set the API keys](../how-to/set-the-api-key.md)). An API can quote your text in an error. The window may show that, but the log gets only the status code, the error code or the request ID, never the key or your text.

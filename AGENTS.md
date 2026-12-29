@@ -28,7 +28,7 @@ task notices              # after any change to Go modules or npm packages
 |---|---|
 | `cmd/spellcast` | `main`, the tray menu, wiring |
 | `internal/core` | Turns a trigger into a request and a view; no OS code |
-| `internal/llm` | What the providers share: request and event types, system prompt, API key storage, error messages |
+| `internal/llm` | What the providers share: request and event types, system prompt, API key storage, HTTP client, error messages |
 | `internal/claude` | Client for providers of type `anthropic` (official Go SDK, Messages API) |
 | `internal/openaicompat` | Client for providers of type `openai` (official Go SDK, Responses API) |
 | `internal/config` | `config.yaml`: parse, defaults, validation; the default file is `default.go` |

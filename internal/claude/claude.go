@@ -34,7 +34,7 @@ func New(provider, baseURL, apiKey string, opts ...option.RequestOption) *Client
 	if baseURL == "" {
 		baseURL = defaultBaseURL
 	}
-	base := []option.RequestOption{option.WithBaseURL(baseURL)}
+	base := []option.RequestOption{option.WithBaseURL(baseURL), option.WithHTTPClient(llm.HTTPClient)}
 	if apiKey != "" {
 		base = append(base, option.WithAPIKey(apiKey))
 	}

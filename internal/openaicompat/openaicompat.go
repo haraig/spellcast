@@ -41,6 +41,7 @@ var _ llm.Client = (*Client)(nil)
 func New(provider, baseURL, apiKey string, opts ...option.RequestOption) *Client {
 	base := []option.RequestOption{
 		option.WithBaseURL(baseURL),
+		option.WithHTTPClient(llm.HTTPClient),
 		// Allows plain HTTP to this computer (a local server). The SDK still
 		// refuses to send a key over plain HTTP to any other host.
 		option.WithUnsafeAllowHTTP(),

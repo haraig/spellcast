@@ -64,7 +64,7 @@ sequenceDiagram
 |---|---|---|
 | `cmd/spellcast` | Wiring: tray menu, notifications, single instance, logging, version, cleanup | |
 | `internal/core` | Triggers, sessions, cancelling, two-part answers, Replace text | [How a request works](how-a-request-works.md) |
-| `internal/llm` | What the providers share: request and event types, system prompt, API key storage, error messages | [How a request works](how-a-request-works.md) |
+| `internal/llm` | What the providers share: request and event types, system prompt, API key storage, HTTP client, error messages | [How a request works](how-a-request-works.md) |
 | `internal/claude` | Client for `type: anthropic` (Anthropic SDK, Messages API) | [How a request works](how-a-request-works.md) |
 | `internal/openaicompat` | Client for `type: openai` (OpenAI SDK, Responses API) | [How a request works](how-a-request-works.md) |
 | `internal/config` | Loading and validating `config.yaml`, defaults, prices | [Configuration](../reference/configuration.md) |
