@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -372,5 +373,28 @@ func TestCheckKeyNeedsAModel(t *testing.T) {
 	c := New("work", "http://127.0.0.1:1/v1", "k")
 	if err := c.CheckKey(context.Background(), ""); !errors.Is(err, llm.ErrNotChecked) {
 		t.Errorf("err = %v, want ErrNotChecked", err)
+	}
+}
+
+// The server accepts the connection, but never answers.
+func TestUnreachableProviderFailsSoon(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ln.Close() }()
+
+	start := time.Now()
+	c := New("work", "https://"+ln.Addr().String()+"/v1", "k", option.WithMaxRetries(0))
+	var evs []llm.Event
+	for e := range c.Stream(context.Background(), llm.Request{Model: "m", MaxTokens: 1}) {
+		evs = append(evs, e)
+	}
+	if len(evs) != 1 || !strings.Contains(evs[0].Message, `Cannot reach "work"`) {
+		t.Errorf("events = %+v", evs)
+	}
+	if d := time.Since(start); d > 8*time.Second {
+		t.Errorf("failed after %v", d)
 	}
 }

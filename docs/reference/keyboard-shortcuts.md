@@ -21,3 +21,4 @@
 | Keys | Action |
 |---|---|
 | Esc | Close the window |
+| Enter | Save the key (in the key field of the API key window) |

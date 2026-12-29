@@ -15,7 +15,7 @@ Start with the log: tray menu, **Help** > **Open log**. It has one line per requ
 | "... rejected the API key" | The key is wrong or has expired. Create a new one and set it with **Set API key…**. |
 | "Model ... was not found at ..." | Check the `model` of the action and the `base_url` of the provider in the config. A provider of type `openai` must offer `/responses` for this model. See [Use other providers](use-other-providers.md). |
 | "... rejected the request" | If the model has no effort levels, remove `effort` from the action. Otherwise, the text of the provider in the message names the reason. If the text is too long, select less. |
-| "Cannot reach ..." | Check the network and the `base_url` of the provider. A server on your own computer must be running. |
+| "Cannot reach ..." | Check the network and the `base_url` of the provider. If the provider is only reachable through a VPN, connect the VPN. A server on your own computer must be running. |
 | "Config invalid, using defaults" | The notification names the key and the line. Fix it with **Settings** > **Open config**, then **Settings** > **Reload config**. See [Configuration](../reference/configuration.md). |
 | The answer is cut off | Raise `max_tokens` for that action in the config. |
 
