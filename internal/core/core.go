@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,7 +30,7 @@ const replaceTimeout = 5 * time.Second
 type View struct {
 	ID     uint64 `json:"id"`     // identifies the session; all later events carry it
 	Action string `json:"action"` // action name, e.g. "Translate"
-	Source string `json:"source"` // source app, e.g. "NOTEPAD.EXE"; may be empty
+	Source string `json:"source"` // source app, e.g. "NOTEPAD.EXE" or "Mail"; may be empty
 	Output string `json:"output"` // "plain" or "markdown"
 	// Original is the selected text, for "Show changes" (a local diff in the
 	// window against the answer).
@@ -164,16 +165,17 @@ func (c *Core) begin(parent context.Context, a config.Action, sel platform.Selec
 }
 
 func (c *Core) view(s *session, placeAtPointer bool) View {
-	ok, reason := c.platform.CanReplace(s.selection.Target)
+	target := s.selection.Target
+	ok, reason := c.platform.CanReplace(target)
 	return View{
 		ID:             s.id,
 		Action:         s.action.Name,
-		Source:         s.selection.Target.App,
+		Source:         cmp.Or(target.Name, target.App),
 		Output:         s.action.Output,
 		Original:       s.selection.Text,
 		CanReplace:     ok,
 		ReplaceReason:  reason,
-		Target:         s.selection.Target,
+		Target:         target,
 		PlaceAtPointer: placeAtPointer,
 	}
 }

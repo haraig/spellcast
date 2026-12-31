@@ -100,6 +100,8 @@ func (f *fakeStreamer) Stream(ctx context.Context, req llm.Request) <-chan llm.E
 
 // fakePlatform records Replace calls.
 type fakePlatform struct {
+	accessRequests int
+
 	mu           sync.Mutex
 	canReplace   bool
 	reason       string
@@ -126,7 +128,9 @@ func (f *fakePlatform) WatchHotkeys(context.Context, func(string)) error { retur
 func (f *fakePlatform) CaptureSelection(context.Context) (platform.Selection, error) {
 	return platform.Selection{}, platform.ErrNoSelection
 }
-func (f *fakePlatform) ShowTip(string) {}
+func (f *fakePlatform) ShowTip(string)      {}
+func (f *fakePlatform) AccessMissing() bool { return false }
+func (f *fakePlatform) RequestAccess()      { f.accessRequests++ }
 
 func (f *fakePlatform) CanReplace(platform.Target) (bool, string) {
 	f.mu.Lock()
@@ -791,6 +795,22 @@ func TestViewCarriesTheSelectedText(t *testing.T) {
 	for i, v := range ui.views {
 		if v.Original != "Hallo Welt" {
 			t.Errorf("view %d: Original = %q, want %q", i, v.Original, "Hallo Welt")
+		}
+	}
+}
+
+func TestViewSourceIsTheDisplayNameIfThereIsOne(t *testing.T) {
+	c := New(newFakeUI(), nil, nil, okPlatform())
+	for _, tt := range []struct {
+		target platform.Target
+		want   string
+	}{
+		{platform.Target{App: "NOTEPAD.EXE"}, "NOTEPAD.EXE"},
+		{platform.Target{App: "com.apple.mail", Name: "Mail"}, "Mail"},
+	} {
+		v := c.view(&session{selection: platform.Selection{Target: tt.target}}, false)
+		if v.Source != tt.want {
+			t.Errorf("Source for %+v = %q, want %q", tt.target, v.Source, tt.want)
 		}
 	}
 }

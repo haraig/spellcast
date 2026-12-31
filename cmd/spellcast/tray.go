@@ -12,6 +12,7 @@ import (
 	"spellcast"
 	"spellcast/internal/config"
 	"spellcast/internal/llm"
+	"spellcast/internal/platform"
 	"spellcast/internal/usage"
 )
 
@@ -43,6 +44,16 @@ func (n *notifier) NotifyNoKey(provider string, err error) {
 	n.Notify(id, fmt.Sprintf("Spellcast: cannot read the API key for %q", provider), err.Error())
 }
 
+// firstStartText tells where Spellcast lives and how to use it.
+func firstStartText(l platform.Labels) string {
+	return fmt.Sprintf("Spellcast is running in the %s. Select text and press %s1.", l.Home, l.HotkeyPrefix)
+}
+
+// noAnswerText is shown for "Show last answer" before the first answer.
+func noAnswerText(l platform.Labels) string {
+	return fmt.Sprintf("There is no answer yet. Select text and press %s.", l.HotkeyHint)
+}
+
 // tray owns the tray icon and its menu.
 type tray struct {
 	app          *application.App
@@ -54,6 +65,8 @@ type tray struct {
 	onOpenLog    func()
 	onAbout      func()
 	onRemove     func()
+	onAccess     func()
+	labels       platform.Labels
 
 	// mu guards cfg and the usage texts, and serializes menu rebuilds: tray
 	// clicks, the usage tracker and the key window call in from different goroutines.
@@ -64,6 +77,10 @@ type tray struct {
 	// uses has a key, or needs none. If not, "Set API key…" comes first.
 	hasKey func() bool
 
+	// accessMissing reports whether the user must still allow Spellcast to
+	// read the selection. If so, the entry for it comes first.
+	accessMissing func() bool
+
 	// Running totals, shown as read-only entries once there are any.
 	usageToday, usageMonth string
 
@@ -72,8 +89,8 @@ type tray struct {
 	onAutostart func(enabled bool)
 }
 
-func newTray(app *application.App) *tray {
-	t := &tray{app: app, icon: app.SystemTray.New()}
+func newTray(app *application.App, l platform.Labels) *tray {
+	t := &tray{app: app, labels: l, icon: app.SystemTray.New()}
 	t.icon.SetIcon(spellcast.TrayIcon)
 	t.icon.SetTooltip("Spellcast")
 	// A left-click opens the same menu as a right-click.
@@ -105,23 +122,30 @@ type actionLine struct{ Key, Name string }
 type menuState struct {
 	Actions                []actionLine
 	HasKey                 bool
+	AccessMissing          bool
 	UsageToday, UsageMonth string
 	Autostart              *bool // nil if the platform cannot start with the OS
 }
 
 var separator = menuItem{Separator: true}
 
-// buildMenu returns the tray menu for s.
-func buildMenu(s menuState) []menuItem {
+// buildMenu returns the tray menu for s with the texts of l.
+func buildMenu(l platform.Labels, s menuState) []menuItem {
 	var m []menuItem
+	if s.AccessMissing {
+		m = append(m, menuItem{Label: "Allow Accessibility…", ID: "access"})
+	}
 	if !s.HasKey {
-		m = append(m, menuItem{Label: "Set API key…", ID: "set-key-top", Bold: true}, separator)
+		m = append(m, menuItem{Label: "Set API key…", ID: "set-key-top", Bold: true})
+	}
+	if len(m) > 0 {
+		m = append(m, separator)
 	}
 	if len(s.Actions) == 0 {
 		m = append(m, menuItem{Label: "No actions configured", Disabled: true})
 	}
 	for _, a := range s.Actions {
-		m = append(m, menuItem{Label: fmt.Sprintf("CapsLock+%s   %s", a.Key, a.Name), Disabled: true})
+		m = append(m, menuItem{Label: fmt.Sprintf("%s%s   %s", l.HotkeyPrefix, a.Key, a.Name), Disabled: true})
 	}
 	m = append(m, separator, menuItem{Label: "Show last answer", ID: "show-last"})
 	if s.UsageToday != "" {
@@ -136,14 +160,14 @@ func buildMenu(s menuState) []menuItem {
 		{Label: "Reload config", ID: "reload"},
 	}
 	if s.Autostart != nil {
-		settings = append(settings, menuItem{Label: "Start with Windows", ID: "autostart", Checkbox: true, Checked: *s.Autostart})
+		settings = append(settings, menuItem{Label: l.Autostart, ID: "autostart", Checkbox: true, Checked: *s.Autostart})
 	}
 	return append(m, separator,
 		menuItem{Label: "Settings", Sub: settings},
 		menuItem{Label: "Help", Sub: []menuItem{
 			{Label: "Open log", ID: "open-log"},
 			{Label: "About Spellcast", ID: "about"},
-			{Label: "Remove from Windows…", ID: "remove"},
+			{Label: l.RemoveEntry, ID: "remove"},
 		}},
 		separator,
 		menuItem{Label: "Quit", ID: "quit"},
@@ -182,7 +206,11 @@ func (t *tray) rebuildLocked() {
 	if t.cfg == nil {
 		return
 	}
-	s := menuState{HasKey: t.hasKey == nil || t.hasKey(), UsageToday: t.usageToday, UsageMonth: t.usageMonth}
+	s := menuState{
+		HasKey:        t.hasKey == nil || t.hasKey(),
+		AccessMissing: t.accessMissing != nil && t.accessMissing(),
+		UsageToday:    t.usageToday, UsageMonth: t.usageMonth,
+	}
 	for _, k := range t.cfg.ActionKeys() {
 		a, _ := t.cfg.Action(k)
 		s.Actions = append(s.Actions, actionLine{Key: k, Name: a.Name})
@@ -192,7 +220,7 @@ func (t *tray) rebuildLocked() {
 		s.Autostart = &on
 	}
 	menu := t.app.NewMenu()
-	t.render(menu, buildMenu(s))
+	t.render(menu, buildMenu(t.labels, s))
 	t.icon.SetMenu(menu)
 }
 
@@ -221,6 +249,8 @@ func (t *tray) render(menu *application.Menu, items []menuItem) {
 // handler returns what a click on the entry with this id does.
 func (t *tray) handler(id string) func() {
 	switch id {
+	case "access":
+		return t.onAccess
 	case "set-key-top", "set-key":
 		return t.onSetAPIKey
 	case "show-last":

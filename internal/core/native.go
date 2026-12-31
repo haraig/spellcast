@@ -38,6 +38,10 @@ func (n *NativeSource) handle(ctx context.Context, key string, out chan<- Trigge
 	case errors.Is(err, platform.ErrNoSelection):
 		n.Platform.ShowTip("No text selected")
 		return
+	case errors.Is(err, platform.ErrNoAccess):
+		n.Platform.RequestAccess()
+		n.Platform.ShowTip(err.Error())
+		return
 	case err != nil:
 		// The selected text is private: the error never contains it.
 		slog.Error("cannot capture the selection", "err", err)

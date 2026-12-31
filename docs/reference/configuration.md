@@ -84,7 +84,7 @@ providers:
 # prices:
 #   anthropic/claude-haiku-5-5: {input: 0.10, output: 0.50}
 
-# The key is the digit pressed after CapsLock (1-9).
+# The key is the digit of the hotkey (1-9).
 # model: <provider>/<model ID>.
 # effort: low, medium, high, xhigh or max (optional; else the model's own default).
 # max_tokens: limit for the answer (optional; default 4096).

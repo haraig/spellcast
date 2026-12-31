@@ -5,6 +5,7 @@ import {
   placeholder,
   providerInfo,
   resultKind,
+  storeInfo,
   type KeyProvider,
   type ResultPayload,
   type StatePayload,
@@ -21,6 +22,7 @@ export function initAPIKeyView() {
   const choice = $("apikey-choice");
   const name = $("apikey-provider");
   const info = $("apikey-info");
+  const store = $("apikey-store");
   const input = $<HTMLInputElement>("apikey-input");
   const current = $("apikey-current");
   const message = $("apikey-message");
@@ -83,6 +85,7 @@ export function initAPIKeyView() {
     const state = payload<StatePayload>(e);
     window.clearTimeout(closeTimer);
     providers = state.providers;
+    store.textContent = storeInfo(state.store);
     select(state.selected);
     showChoice();
     setBusy(false);

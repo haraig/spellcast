@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 
 	"spellcast/internal/config"
 	"spellcast/internal/llm"
+	"spellcast/internal/platform"
 	"spellcast/internal/ui"
 )
 
@@ -94,6 +96,7 @@ func TestKeyState(t *testing.T) {
 		},
 		Selected: "work", // the first one that lacks a key
 	}
+	want.Store = platform.LabelsFor(runtime.GOOS).KeyStore
 	if got := h.KeyState(); !reflect.DeepEqual(got, want) {
 		t.Errorf("state = %+v, want %+v", got, want)
 	}

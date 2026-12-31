@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -100,7 +101,8 @@ func main() {
 		},
 	})
 
-	plat := platform.New(func() []string { return store.Get().Replace.Deny.Windows })
+	plat := platform.New(func() []string { return store.Get().Replace.Deny.For(runtime.GOOS) })
+	texts := platform.LabelsFor(runtime.GOOS)
 
 	// "spellcast.exe --uninstall [--purge]" with no other instance running:
 	// clean up without UI and exit (a second instance was already handed over
@@ -121,7 +123,7 @@ func main() {
 			v = 2
 		}
 		pendingRemove.Store(v)
-		notify.Notify("removed", "Removing Spellcast from Windows", "Spellcast quits now. Then delete spellcast.exe, or run winget uninstall.")
+		notify.Notify("removed", texts.RemovedTitle, texts.RemovedBody)
 		go app.Quit() // not on the caller's goroutine: Quit waits for the main thread
 	}
 	onSecondInstance = func(a secondAction) {
@@ -137,7 +139,9 @@ func main() {
 	}
 	var session *core.Core // created below; the tray entries need it
 
-	t := newTray(app)
+	t := newTray(app, texts)
+	t.accessMissing = plat.AccessMissing
+	t.onAccess = plat.RequestAccess
 	t.hasKey = func() bool { return len(clients.Missing()) == 0 }
 
 	// API key window: hidden until "Set API key…". A saved key changes the menu.
@@ -149,7 +153,7 @@ func main() {
 
 	t.onShowLast = func() {
 		if !session.ShowLast() {
-			notify.Notify("no-answer", "Spellcast", "There is no answer yet. Select text and press CapsLock + a digit.")
+			notify.Notify("no-answer", "Spellcast", noAnswerText(texts))
 		}
 	}
 	t.autostart = plat.AutostartEnabled
@@ -168,7 +172,7 @@ func main() {
 		Notices:   spellcast.Notices,
 	})
 	t.onAbout = about.Show
-	t.onRemove = func() { confirmRemove(app, remove) }
+	t.onRemove = func() { confirmRemove(app, texts, remove) }
 	t.onSetAPIKey = func() { keyWindow.Show(clients.KeyState()) }
 	t.onOpenConfig = func() { openFile(app, configPath) }
 	t.onOpenLog = func() { openFile(app, logPath) }
@@ -211,7 +215,7 @@ func main() {
 	// Notifications and the hotkeys need the running app.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		if firstStart {
-			notify.Notify("first-start", "Spellcast", "Spellcast is running in the tray. Select text and press CapsLock+1.")
+			notify.Notify("first-start", "Spellcast", firstStartText(texts))
 		}
 		if loadErr != nil {
 			notify.Notify("config-error", "Spellcast: config invalid, using defaults", loadErr.Error())

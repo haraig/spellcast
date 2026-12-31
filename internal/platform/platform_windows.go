@@ -69,6 +69,11 @@ type windowsPlatform struct {
 	denyList func() []string
 }
 
+// AccessMissing is always false: Windows needs no permission.
+func (windowsPlatform) AccessMissing() bool { return false }
+
+func (windowsPlatform) RequestAccess() {}
+
 func (windowsPlatform) Anchor(t Target) (image.Rectangle, bool) {
 	if r, ok := caretRect(windows.HWND(t.Handle)); ok {
 		return r, true

@@ -24,7 +24,7 @@
     <footer>
         <button id="changes" type="button" class="toggle" aria-pressed="false" disabled>Show changes</button>
         <button id="replace" type="button" class="primary" disabled>Replace</button>
-        <button id="copy" type="button" title="Copy the answer (Ctrl+C)" disabled>Copy</button>
+        <button id="copy" type="button" disabled>Copy</button>
         <button id="close" type="button" title="Close the window (Esc)">Close</button>
     </footer>
 </main>
@@ -39,7 +39,7 @@
         <p id="apikey-current" class="muted"></p>
         <label for="apikey-input">New key</label>
         <input id="apikey-input" type="password" autocomplete="off" spellcheck="false"/>
-        <p class="muted">Stored in the Windows Credential Manager (name: spellcast). It is never written to the config file or the log.</p>
+        <p id="apikey-store" class="muted"></p>
         <p id="apikey-message" role="status"></p>
         <div class="buttons">
             <button id="apikey-save" type="submit">Save</button>
