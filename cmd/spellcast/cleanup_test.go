@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"spellcast/internal/platform"
 )
 
 // fakeDeps records the cleanup steps in order; fail names steps that return an error.
@@ -84,9 +86,9 @@ func TestCleanupRunsAllStepsAndJoinsErrors(t *testing.T) {
 	}
 }
 
-// The purge removes localDir, so the WebView2 data must live inside it.
+// The purge removes the local data folder, so the WebView2 data must live inside it.
 func TestWebViewDataDirIsInsideLocalDir(t *testing.T) {
-	local, err := localDir()
+	local, err := platform.LocalDataDir()
 	if err != nil {
 		t.Skip("no user cache directory:", err)
 	}

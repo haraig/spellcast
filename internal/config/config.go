@@ -132,6 +132,14 @@ type Deny struct {
 	Darwin  []string `yaml:"darwin"`
 }
 
+// For returns the deny list of the system with this GOOS value.
+func (d Deny) For(goos string) []string {
+	if goos == "darwin" {
+		return d.Darwin
+	}
+	return d.Windows
+}
+
 // Dir returns the spellcast config directory (os.UserConfigDir()/spellcast).
 func Dir() (string, error) {
 	base, err := os.UserConfigDir()

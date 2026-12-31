@@ -11,6 +11,7 @@ export interface KeyProvider {
 export interface StatePayload {
   providers: KeyProvider[];
   selected: string;
+  store: string;
 }
 export interface ResultPayload {
   provider: string;
@@ -23,6 +24,11 @@ export interface ResultPayload {
 export function providerInfo(p: KeyProvider): string {
   const api = p.type === "openai" ? "OpenAI-compatible API" : "Anthropic API";
   return p.baseURL ? `${api}: ${p.baseURL}` : api;
+}
+
+/** The line that says where a saved key goes. */
+export function storeInfo(store: string): string {
+  return `Stored in the ${store} (name: spellcast). It is never written to the config file or the log.`;
 }
 
 export function placeholder(p: KeyProvider): string {

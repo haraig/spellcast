@@ -54,7 +54,7 @@ func realCleanupDeps(plat platform.Platform) (cleanupDeps, error) {
 	if err != nil {
 		return cleanupDeps{}, err
 	}
-	local, err := localDir()
+	local, err := platform.LocalDataDir()
 	if err != nil {
 		return cleanupDeps{}, err
 	}
@@ -102,12 +102,10 @@ func removeFromWindows(plat platform.Platform, purge bool) error {
 }
 
 // confirmRemove asks before "Remove from Windows". remove(purge) does the work.
-func confirmRemove(app *application.App, remove func(purge bool)) {
+func confirmRemove(app *application.App, l platform.Labels, remove func(purge bool)) {
 	d := app.Dialog.Question().
-		SetTitle("Remove Spellcast from Windows").
-		SetMessage("Remove: Spellcast does not start with Windows anymore. Your settings and API keys stay.\n\n" +
-			"Remove and delete my settings: also deletes the config, the usage totals, the log and the stored API keys.\n\n" +
-			"Spellcast quits afterwards. The exe file itself stays: delete it yourself, or run winget uninstall.")
+		SetTitle(l.RemoveTitle).
+		SetMessage(l.RemoveMessage)
 	d.AddButton("Remove").OnClick(func() { remove(false) })
 	d.AddButton("Remove and delete my settings").OnClick(func() { remove(true) })
 	cancel := d.AddButton("Cancel")

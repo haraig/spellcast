@@ -39,5 +39,9 @@ func (stub) AutostartEnabled() bool { return false }
 
 func (stub) SetAutostart(bool) error { return ErrUnsupported }
 
+func (stub) AccessMissing() bool { return false }
+
+func (stub) RequestAccess() {}
+
 // RemoveNotificationRegistration has nothing to remove on this system.
 func RemoveNotificationRegistration(string) error { return nil }

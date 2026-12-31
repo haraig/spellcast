@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 - The **core** is OS-neutral. It talks to the operating system only through the `platform.Platform` interface and to the window only through events. This keeps it testable with fakes.
-- Everything that calls Win32 lives in `internal/platform`. A macOS port would add a second implementation of the same interface.
+- Everything that calls Win32 lives in `internal/platform`, and so do the texts and folders that differ between the systems. A macOS port would add a second implementation of the same interface.
 - Each action names its **provider** and model. There is one client per provider in the config, and the `type` decides which of the two implementations it uses. Both implement the `llm.Client` interface, so nothing else depends on the kind of API.
 - The **frontend** is one page with three views: the result window, the API key window and the About window. It gets data from Go as events and never calls Go bindings.
 
@@ -68,7 +68,7 @@ sequenceDiagram
 | `internal/claude` | Client for `type: anthropic` (Anthropic SDK, Messages API) | [How a request works](how-a-request-works.md) |
 | `internal/openaicompat` | Client for `type: openai` (OpenAI SDK, Responses API) | [How a request works](how-a-request-works.md) |
 | `internal/config` | Loading and validating `config.yaml`, defaults, prices | [Configuration](../reference/configuration.md) |
-| `internal/platform` | Keyboard hook, capture, Replace, clipboard, placement, autostart (Windows) | [Keyboard hook](keyboard-hook-and-security.md), [Replace](how-replace-works.md), [Placement](result-window-placement.md) |
+| `internal/platform` | Keyboard hook, capture, Replace, clipboard, placement, autostart (Windows); OS-specific texts and folders | [Keyboard hook](keyboard-hook-and-security.md), [Replace](how-replace-works.md), [Placement](result-window-placement.md) |
 | `internal/ui` | The Wails windows and their events | |
 | `internal/usage` | Daily totals in `usage.json` | [Check what Spellcast costs](../how-to/check-your-spending.md) |
 | `frontend` | TypeScript views: answer rendering, diff, API key, About | |

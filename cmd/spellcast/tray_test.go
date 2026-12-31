@@ -8,7 +8,10 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"spellcast/internal/config"
+	"spellcast/internal/platform"
 )
+
+var windowsLabels = platform.LabelsFor("windows")
 
 func labels(items []menuItem) []string {
 	var out []string
@@ -39,7 +42,7 @@ func findID(items []menuItem, id string) bool {
 }
 
 func TestMenuWithoutKey(t *testing.T) {
-	m := buildMenu(menuState{})
+	m := buildMenu(windowsLabels, menuState{})
 	if m[0].ID != "set-key-top" || m[0].Label != "Set API key…" || !m[0].Bold {
 		t.Fatalf("first item = %+v, want the bold top Set API key entry", m[0])
 	}
@@ -49,7 +52,7 @@ func TestMenuWithoutKey(t *testing.T) {
 }
 
 func TestMenuWithKey(t *testing.T) {
-	m := buildMenu(menuState{HasKey: true})
+	m := buildMenu(windowsLabels, menuState{HasKey: true})
 	for _, it := range m {
 		if it.ID == "set-key-top" {
 			t.Fatal("top Set API key entry shown although a key is set")
@@ -63,27 +66,27 @@ func TestMenuWithKey(t *testing.T) {
 
 func TestMenuKeyFromEnvironmentHasNoTopEntry(t *testing.T) {
 	// main sets HasKey for a key from the environment too (the client works).
-	if m := buildMenu(menuState{HasKey: true}); m[0].ID == "set-key-top" {
+	if m := buildMenu(windowsLabels, menuState{HasKey: true}); m[0].ID == "set-key-top" {
 		t.Fatal("top Set API key entry shown for a working key")
 	}
 }
 
 func TestMenuActionLines(t *testing.T) {
-	m := buildMenu(menuState{HasKey: true, Actions: []actionLine{{Key: "1", Name: "Proofread"}}})
+	m := buildMenu(windowsLabels, menuState{HasKey: true, Actions: []actionLine{{Key: "1", Name: "Proofread"}}})
 	if m[0].Label != "CapsLock+1   Proofread" || !m[0].Disabled {
 		t.Errorf("action line = %+v", m[0])
 	}
-	m = buildMenu(menuState{HasKey: true})
+	m = buildMenu(windowsLabels, menuState{HasKey: true})
 	if m[0].Label != "No actions configured" || !m[0].Disabled {
 		t.Errorf("empty action list = %+v", m[0])
 	}
 }
 
 func TestMenuUsageOnlyWithUsage(t *testing.T) {
-	if _, ok := find(buildMenu(menuState{HasKey: true}), "Usage"); ok {
+	if _, ok := find(buildMenu(windowsLabels, menuState{HasKey: true}), "Usage"); ok {
 		t.Error("Usage shown without usage")
 	}
-	u, ok := find(buildMenu(menuState{HasKey: true, UsageToday: "Today: 1", UsageMonth: "Month: 2"}), "Usage")
+	u, ok := find(buildMenu(windowsLabels, menuState{HasKey: true, UsageToday: "Today: 1", UsageMonth: "Month: 2"}), "Usage")
 	if !ok {
 		t.Fatal("no Usage submenu")
 	}
@@ -99,7 +102,7 @@ func TestMenuUsageOnlyWithUsage(t *testing.T) {
 
 func TestMenuOrder(t *testing.T) {
 	on := true
-	m := buildMenu(menuState{
+	m := buildMenu(windowsLabels, menuState{
 		HasKey:     true,
 		Actions:    []actionLine{{Key: "1", Name: "Translate"}, {Key: "2", Name: "Rewrite"}},
 		UsageToday: "Today", UsageMonth: "Month",
@@ -123,7 +126,7 @@ func TestMenuOrder(t *testing.T) {
 }
 
 func TestMenuWithoutAutostartSupport(t *testing.T) {
-	settings, _ := find(buildMenu(menuState{HasKey: true}), "Settings")
+	settings, _ := find(buildMenu(windowsLabels, menuState{HasKey: true}), "Settings")
 	if _, ok := find(settings.Sub, "Start with Windows"); ok {
 		t.Error("Start with Windows shown although the platform cannot do it")
 	}
@@ -163,5 +166,49 @@ func TestRefreshBeforeOpenDoesNotWait(t *testing.T) {
 	}
 	if reads != 1 {
 		t.Errorf("menu rebuilt without the lock")
+	}
+}
+
+func TestMenuUsesTheLabelsOfTheSystem(t *testing.T) {
+	on := true
+	m := buildMenu(platform.LabelsFor("darwin"), menuState{HasKey: true, Actions: []actionLine{{Key: "1", Name: "Translate"}}, Autostart: &on})
+	if m[0].Label != "Control+Option+1   Translate" {
+		t.Errorf("action line = %q", m[0].Label)
+	}
+	settings, _ := find(m, "Settings")
+	if _, ok := find(settings.Sub, "Start at login"); !ok {
+		t.Errorf("Settings = %v", labels(settings.Sub))
+	}
+	help, _ := find(m, "Help")
+	if _, ok := find(help.Sub, "Remove Spellcast…"); !ok {
+		t.Errorf("Help = %v", labels(help.Sub))
+	}
+}
+
+func TestMenuAccessEntry(t *testing.T) {
+	if findID(buildMenu(windowsLabels, menuState{}), "access") {
+		t.Error("access entry shown although nothing is missing")
+	}
+	m := buildMenu(windowsLabels, menuState{AccessMissing: true})
+	if m[0].ID != "access" || m[0].Label != "Allow Accessibility…" || m[1].ID != "set-key-top" || !m[2].Separator {
+		t.Errorf("menu starts with %+v, want access, set key, separator", m[:3])
+	}
+	m = buildMenu(windowsLabels, menuState{AccessMissing: true, HasKey: true})
+	if m[0].ID != "access" || !m[1].Separator {
+		t.Errorf("menu starts with %+v, want access, separator", m[:2])
+	}
+}
+
+func TestNotificationTexts(t *testing.T) {
+	mac := platform.LabelsFor("darwin")
+	for _, tt := range []struct{ got, want string }{
+		{noAnswerText(windowsLabels), "There is no answer yet. Select text and press CapsLock + a digit."},
+		{firstStartText(windowsLabels), "Spellcast is running in the tray. Select text and press CapsLock+1."},
+		{noAnswerText(mac), "There is no answer yet. Select text and press Control+Option + a digit."},
+		{firstStartText(mac), "Spellcast is running in the menu bar. Select text and press Control+Option+1."},
+	} {
+		if tt.got != tt.want {
+			t.Errorf("got %q, want %q", tt.got, tt.want)
+		}
 	}
 }

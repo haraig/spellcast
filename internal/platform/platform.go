@@ -13,6 +13,7 @@ import (
 // Target identifies the window or app that the selection came from.
 type Target struct {
 	App    string  // "OUTLOOK.EXE" or "com.microsoft.Outlook"
+	Name   string  // display name; empty if App is good enough
 	Handle uintptr // HWND on Windows, PID on macOS
 }
 
@@ -29,6 +30,7 @@ var (
 	ErrInputBlocked   = errors.New("Windows blocked the paste (the source app may run as administrator)") //nolint:staticcheck // ST1005: "Windows" is a proper noun; the message is shown to users as is.
 	ErrUnsupported    = errors.New("not supported on this system")
 	ErrNoSelection    = errors.New("no text selected")
+	ErrNoAccess       = errors.New("Spellcast needs the Accessibility permission") //nolint:staticcheck // ST1005: "Spellcast" is a proper noun; the message is shown to users as is.
 )
 
 // Platform is the OS-specific functionality.
@@ -69,7 +71,8 @@ type Platform interface {
 	WatchForeground(ctx context.Context, fn func(Target))
 
 	// CaptureSelection copies the selected text of the foreground window and
-	// restores the clipboard. It returns ErrNoSelection if there is none.
+	// restores the clipboard. It returns ErrNoSelection if there is none and
+	// ErrNoAccess if AccessMissing.
 	CaptureSelection(ctx context.Context) (Selection, error)
 
 	// WatchHotkeys reports CapsLock + digit ("1".."9") until ctx ends. The
@@ -84,6 +87,13 @@ type Platform interface {
 	// AutostartEnabled and SetAutostart manage "start with the OS".
 	AutostartEnabled() bool
 	SetAutostart(enabled bool) error
+
+	// AccessMissing tells whether the user must still allow Spellcast to read
+	// the selection and to paste. Always false on Windows.
+	AccessMissing() bool
+
+	// RequestAccess shows the system prompt for that permission.
+	RequestAccess()
 }
 
 // DefaultLineEnding is the line ending used when the original selection has

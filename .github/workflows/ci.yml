@@ -126,9 +126,9 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - run: go vet ./internal/core ./internal/config ./internal/platform ./internal/claude ./internal/usage
+      - run: go vet ./internal/core ./internal/config ./internal/platform ./internal/llm ./internal/claude ./internal/openaicompat ./internal/usage
 
-      - run: go test ./internal/core ./internal/config ./internal/platform ./internal/claude ./internal/usage
+      - run: go test ./internal/core ./internal/config ./internal/platform ./internal/llm ./internal/claude ./internal/openaicompat ./internal/usage
 
   frontend:
     runs-on: ubuntu-latest

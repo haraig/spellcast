@@ -35,6 +35,7 @@ type KeyProvider struct {
 type KeyStatePayload struct {
 	Providers []KeyProvider `json:"providers"`
 	Selected  string        `json:"selected"`
+	Store     string        `json:"store"` // full name of the credential store
 }
 
 // KeyResultPayload is the outcome of a save. The key must never appear in Message.

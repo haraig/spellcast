@@ -233,3 +233,12 @@ func TestLoadKeepsExistingFile(t *testing.T) {
 		t.Errorf("the file was changed: %q, %v", data, err)
 	}
 }
+
+func TestDenyFor(t *testing.T) {
+	d := Deny{Windows: []string{"a.exe"}, Darwin: []string{"com.example.a"}}
+	for goos, want := range map[string]string{"windows": "a.exe", "linux": "a.exe", "darwin": "com.example.a"} {
+		if got := d.For(goos); len(got) != 1 || got[0] != want {
+			t.Errorf("For(%q) = %v, want [%s]", goos, got, want)
+		}
+	}
+}

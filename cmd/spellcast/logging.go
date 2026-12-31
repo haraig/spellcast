@@ -4,36 +4,27 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+
+	"spellcast/internal/platform"
 )
 
 // logFile is the open log file (nil if logging goes to stderr).
 var logFile *os.File
 
-// localDir is the folder for what the machine can recreate: the log and the
-// WebView2 user data (<UserCacheDir>/spellcast, Windows: %LocalAppData%\spellcast).
-// The settings stay in config.Dir.
-func localDir() (string, error) {
-	base, err := os.UserCacheDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(base, "spellcast"), nil
-}
-
-// webviewDataDir is the WebView2 user data folder, inside localDir. Without it,
+// webviewDataDir is the WebView2 user data folder, inside platform.LocalDataDir. Without it,
 // Wails would use %AppData%\<exe name>: a roaming folder named after the exe.
 func webviewDataDir() (string, error) {
-	dir, err := localDir()
+	dir, err := platform.LocalDataDir()
 	if err != nil {
 		return "", err
 	}
 	return filepath.Join(dir, "WebView2"), nil
 }
 
-// setupLogging writes slog output to spellcast.log in localDir. The GUI exe
+// setupLogging writes slog output to spellcast.log in platform.LocalDataDir. The GUI exe
 // has no console. It returns the log path; on failure logging stays on stderr.
 func setupLogging() string {
-	dir, err := localDir()
+	dir, err := platform.LocalDataDir()
 	if err != nil {
 		slog.Error("no log directory", "err", err)
 		return ""

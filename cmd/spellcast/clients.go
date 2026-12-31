@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"spellcast/internal/config"
 	"spellcast/internal/llm"
 	"spellcast/internal/openaicompat"
+	"spellcast/internal/platform"
 	"spellcast/internal/ui"
 )
 
@@ -117,7 +119,7 @@ func (h *clientHolder) Missing() map[string]error {
 // KeyState describes the used providers for the key window. The first one that
 // lacks a key is selected.
 func (h *clientHolder) KeyState() ui.KeyStatePayload {
-	var state ui.KeyStatePayload
+	state := ui.KeyStatePayload{Store: platform.LabelsFor(runtime.GOOS).KeyStore}
 	cfg := h.config()
 	missing := h.Missing()
 	h.mu.RLock()

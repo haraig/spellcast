@@ -131,3 +131,15 @@ type failingHotkeys struct{ *hotkeyPlatform }
 func (failingHotkeys) WatchHotkeys(context.Context, func(string)) error {
 	return errors.New("hook failed")
 }
+
+func TestNativeSourceAsksForAccess(t *testing.T) {
+	h := &hotkeyPlatform{fakePlatform: okPlatform(), capErr: platform.ErrNoAccess}
+	startNative(t, h, func(string) bool { return true })
+	h.press("1")
+	if h.accessRequests != 1 {
+		t.Errorf("RequestAccess called %d times, want 1", h.accessRequests)
+	}
+	if tips := h.tipsCopy(); len(tips) != 1 || tips[0] != platform.ErrNoAccess.Error() {
+		t.Errorf("tips = %q, want the error text", tips)
+	}
+}

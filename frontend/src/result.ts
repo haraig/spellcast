@@ -1,6 +1,7 @@
 import { Browser, Clipboard, Events, Window } from "@wailsio/runtime";
 import { diffWords, hasChanges, type Piece } from "./diff";
 import { renderMarkdown } from "./markdown";
+import { isMac, shortcut } from "./os";
 
 // Match core.View and the payloads in internal/ui/window.go.
 interface BeginPayload {
@@ -78,6 +79,7 @@ export function initResultView() {
   const usageEl = $("usage");
   const errorEl = $("error");
   const copyBtn = $<HTMLButtonElement>("copy");
+  copyBtn.title = `Copy the answer (${shortcut("C", isMac)})`;
   const changesBtn = $<HTMLButtonElement>("changes");
   const noChangesEl = $("no-changes");
   const replaceBtn = $<HTMLButtonElement>("replace");
@@ -127,7 +129,7 @@ export function initResultView() {
     changesBtn.disabled = !available;
     changesBtn.setAttribute("aria-pressed", String(available && showChanges));
     changesBtn.title = available
-      ? "Highlight what changed against the selected text (Ctrl+D)"
+      ? `Highlight what changed against the selected text (${shortcut("D", isMac)})`
       : "Available when the answer is complete.";
   }
 
@@ -184,7 +186,7 @@ export function initResultView() {
     } else if (!done) {
       replaceBtn.title = "Available when the answer is complete.";
     } else if (enabled) {
-      replaceBtn.title = "Replace the selected text with this answer (Ctrl+Enter)";
+      replaceBtn.title = `Replace the selected text with this answer (${shortcut("Enter", isMac)})`;
     } else {
       replaceBtn.title = "There is no complete answer to paste.";
     }
