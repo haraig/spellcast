@@ -14,6 +14,17 @@ The build writes the version into the exe: `git describe --tags --always --dirty
 
 `THIRD_PARTY_NOTICES.txt` (the licenses of all bundled Go modules and npm packages) is embedded in the exe and shown in the About window as a list of components; each entry expands to its license text. After adding or removing a dependency, regenerate it with `task notices` (`scripts/gen-notices.sh`) and commit it. A version bump does not change it.
 
+## Build the macOS bundle
+
+The macOS version is unfinished: the app starts, but hotkeys, capture and Replace do not work. On a Mac with the Xcode command line tools:
+
+```bash
+task package             # bin/Spellcast.app
+open bin/Spellcast.app
+```
+
+The bundle is signed with the certificate named in `SPELLCAST_SIGN_IDENTITY`, or ad hoc if the variable is not set. Its version is the number of the last Git tag, or `0.0.0` without a tag.
+
 ## Run
 
 ```bash
@@ -41,7 +52,7 @@ task check
 It runs what CI runs: golangci-lint (includes `go vet`), the Go tests, the frontend tests and type check, the Markdown link check (`scripts/check-doc-links.py`), govulncheck, `npm audit` and `go mod tidy -diff`. `task lint` and `task test` run single parts. All of them build `frontend/dist` first if it is missing.
 
 ## Notes
-- `frontend/dist` is embedded by `assets.go`. On a fresh clone `go vet` and `go build` fail until the frontend was built once (`GOOS=windows task build`, or only the frontend with `task frontend:dist`; both need `wails3`, which generates `frontend/bindings` first).
+- `frontend/dist` is embedded by `assets.go`, the tray icon by `assets_other.go` and `assets_darwin.go`. On a fresh clone `go vet` and `go build` fail until the frontend was built once (`GOOS=windows task build`, or only the frontend with `task frontend:dist`; both need `wails3`, which generates `frontend/bindings` first).
 - `frontend/bindings` and `bin/` are generated and not committed.
 - Frontend unit tests (the word diff): `npm test` in `frontend/` (Node's built-in test runner, Node 24). Type check: `npx tsc --noEmit`.
 - Always build with `task build` (or `task run`), never with plain `go build -o bin/...`: only `task build` embeds the icon and manifest resource. Without it, notifications fail with `Error saving icon`.

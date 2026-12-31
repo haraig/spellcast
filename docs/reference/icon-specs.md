@@ -14,4 +14,4 @@ Free-standing violet wand (`#6D28D9`) with a white band, and two gold (`#FBBF24`
 | Master file | 1024×1024 px PNG, transparent background, motif fills about 80 % of the canvas, centered. SVG preferred if the tool can export it |
 | Shape | Free-standing symbol or a rounded square (squircle) badge. No drop shadow, no 3D |
 | Small sizes | Must stay legible at 16×16, 24×24, 32×32 px. Test by scaling the master down |
-| Monochrome variant | Optional, for a future macOS menu bar: solid black on transparent, same silhouette |
+| Monochrome variant | For the macOS menu bar: solid black on transparent, same motif, the white band as a gap. 44x44 px (22 points on a Retina display). macOS colors it itself. Source: [build/trayicon-mac.svg](../../build/trayicon-mac.svg) |

@@ -100,7 +100,7 @@ task check                       # everything CI checks: lint, tests, frontend, 
 ## Working with the Windows app from WSL
 
 - **Build, test, dev mode:** always set `GOOS=windows`. `go test` runs the Windows `.test.exe` files directly through interop; no `-exec` wrapper is needed. (`task lint`, `task test` and `task check` set it themselves.)
-- **Without WSL (native Linux or macOS):** the Windows test programs cannot run. `task test` then vets the Windows build and tests only the packages that build everywhere; CI runs the Windows tests on `windows-latest`.
+- **Without WSL (native Linux or macOS):** the Windows test programs cannot run. `task test` then vets the Windows build and tests the packages that build everywhere (on macOS: all packages); CI runs the Windows tests on `windows-latest`.
 - **Dev mode:** `GOOS=windows WSLENV=FRONTEND_DEVSERVER_URL task dev`. Vite runs in WSL, and the Windows dev exe loads the frontend from it (CSS changes reload at once, Go changes rebuild and restart the exe). Stopping `task dev` also stops the Windows process.
 - **Environment variables for the exe:** Windows programs see only the variables listed in `WSLENV`, for example `ANTHROPIC_API_KEY=test WSLENV=ANTHROPIC_API_KEY ./bin/spellcast.exe`. To use a fake API, set the `base_url` of a provider in the config, for example `http://127.0.0.1:18080`.
 - **Stop the app:** use **Quit** in the tray menu, or `taskkill.exe /F /IM spellcast.exe`. Plain `taskkill` without `/F` does not stop it.

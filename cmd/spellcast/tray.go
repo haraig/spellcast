@@ -91,7 +91,11 @@ type tray struct {
 
 func newTray(app *application.App, l platform.Labels) *tray {
 	t := &tray{app: app, labels: l, icon: app.SystemTray.New()}
-	t.icon.SetIcon(spellcast.TrayIcon)
+	if spellcast.TrayIconIsTemplate {
+		t.icon.SetTemplateIcon(spellcast.TrayIcon)
+	} else {
+		t.icon.SetIcon(spellcast.TrayIcon)
+	}
 	t.icon.SetTooltip("Spellcast")
 	// A left-click opens the same menu as a right-click.
 	open := func() {
