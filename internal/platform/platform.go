@@ -1,6 +1,7 @@
 // Package platform holds the OS-specific parts behind OS-neutral types.
 // Windows is implemented in platform_windows.go and the files next to it;
-// other systems get a stub until the macOS implementation exists.
+// macOS starts in platform_darwin.go and gets the missing parts from the stub
+// in stub.go. Other systems get only the stub.
 package platform
 
 import (

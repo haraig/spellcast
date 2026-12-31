@@ -14,6 +14,11 @@ Goal: change `build/appicon.svg` and get the tray icon, the `.exe` icon and the 
    ```bash
    GOOS=windows task build
    ```
-5. Check the tray icon at 100 % and 150 % scaling, on a light and a dark taskbar.
+5. If the motif changed, change `build/trayicon-mac.svg` (the menu bar icon for macOS) too and render it. Use only filled shapes: the renderer does not scale the stroke width.
+   ```bash
+   cd tools/render-icon
+   go run . ../../build/trayicon-mac.svg ../../build/trayicon-mac.png 44
+   ```
+6. Check the tray icon at 100 % and 150 % scaling, on a light and a dark taskbar.
 
 Design and requirements: [Icon specification](../reference/icon-specs.md).

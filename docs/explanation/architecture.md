@@ -27,7 +27,7 @@ flowchart LR
 ```
 
 - The **core** is OS-neutral. It talks to the operating system only through the `platform.Platform` interface and to the window only through events. This keeps it testable with fakes.
-- Everything that calls Win32 lives in `internal/platform`, and so do the texts and folders that differ between the systems. A macOS port would add a second implementation of the same interface.
+- Everything that calls Win32 lives in `internal/platform`, and so do the texts and folders that differ between the systems. The macOS implementation of the same interface is unfinished: it is a stub in most parts.
 - Each action names its **provider** and model. There is one client per provider in the config, and the `type` decides which of the two implementations it uses. Both implement the `llm.Client` interface, so nothing else depends on the kind of API.
 - The **frontend** is one page with three views: the result window, the API key window and the About window. It gets data from Go as events and never calls Go bindings.
 

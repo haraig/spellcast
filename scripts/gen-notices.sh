@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Writes THIRD_PARTY_NOTICES.txt: the license texts of everything linked into
-# bin/spellcast.exe (Go standard library, Go modules of the Windows build) and
-# of the npm packages bundled into the frontend. The output is sorted and has
+# the app (Go standard library, Go modules of the Windows and the macOS build)
+# and of the npm packages bundled into the frontend. The output is sorted and has
 # no dates, so a rerun without dependency changes gives no diff.
 # Needs: the Go module cache (go mod download) and frontend/node_modules (npm ci).
 set -euo pipefail
@@ -84,9 +84,17 @@ goroot=$(go env GOROOT)
 [ -n "$(license_files "$goroot")" ] || goroot=$(dirname "$goroot")
 section "Go standard library" "$goroot"
 
-GOOS=windows go list -deps -tags production \
-	-f '{{with .Module}}{{if not .Main}}{{.Path}}	{{.Dir}}{{end}}{{end}}' \
-	./cmd/spellcast | sort -u |
+# modules: path and folder of each Go module in the build for the current GOOS.
+modules() {
+	go list -deps -tags production \
+		-f '{{with .Module}}{{if not .Main}}{{.Path}}	{{.Dir}}{{end}}{{end}}' \
+		./cmd/spellcast
+}
+
+{
+	GOOS=windows modules
+	GOOS=darwin GOARCH=arm64 CGO_ENABLED=1 modules # go list needs no C compiler
+} | sort -u |
 	while IFS=$'\t' read -r path dir; do
 		section "$path" "$dir"
 	done
