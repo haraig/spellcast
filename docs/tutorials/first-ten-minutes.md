@@ -16,6 +16,8 @@ In this lesson you set up Spellcast, translate a sentence, put the result back i
 
 A small window opens next to your text cursor. The translation streams in: action 1 translates into English, and English text into German. Below it you may see notes, for example other ways to say it. The last line shows the tokens and the cost, a fraction of a cent.
 
+While Spellcast runs, CapsLock alone does not toggle caps lock. Use Shift + CapsLock for that.
+
 ## 3. Put the answer back
 
 1. Click **Replace** (or press Ctrl+Enter).

@@ -9,7 +9,8 @@ Start with the log: tray menu, **Help** > **Open log**. It has one line per requ
 | "No text selected" in a terminal | The program in the terminal uses the mouse (for example Claude Code or vim), so the terminal has no selection. **Hold Shift while you drag.** See [Use the built-in hotkeys](use-the-built-in-hotkeys.md#terminal-apps-that-use-the-mouse-select-with-shift). |
 | "No text selected" in another app | The app ignores Ctrl+Insert, and Ctrl+C did not work. Try selecting again; see [Use the built-in hotkeys](use-the-built-in-hotkeys.md). |
 | Nothing happens in one app only | The app runs as administrator. Windows keeps other programs from reading its keys (UIPI). Run Spellcast as administrator too. |
-| VS Code: the whole line is processed | With nothing selected, VS Code copies the current line. Select the text first. |
+| CapsLock does not switch to capital letters | While Spellcast runs, CapsLock is the hotkey key. Press **Shift + CapsLock** to toggle caps lock. See [Use the built-in hotkeys](use-the-built-in-hotkeys.md#what-the-hotkeys-change). |
+| VS Code, Notepad++ and similar editors: the whole line is processed | With nothing selected, these editors copy the current line. Select the text first. |
 | Replace does nothing | The field is read-only, or the app runs as administrator. See [Replace the selected text](replace-the-selected-text.md). |
 | "No API key for ..." | Set the key: tray menu, **Set API key…**. See [Set the API keys](set-the-api-key.md). |
 | "... rejected the API key" | The key is wrong or has expired. Create a new one and set it with **Set API key…**. |
