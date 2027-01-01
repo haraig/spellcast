@@ -15,14 +15,15 @@ const (
 
 // AboutInfo is what the About window shows.
 type AboutInfo struct {
-	Version   string `json:"version"`   // for example "Version v0.1.0 (abc1234)"
-	Copyright string `json:"copyright"` // "© 2026 Harald Aigner"
-	License   string `json:"license"`   // "MIT License"
-	RepoURL   string `json:"repoUrl"`
-	Notices   string `json:"notices"` // third-party licenses, plain text
+	Version    string `json:"version"`    // for example "Version v0.1.0 (abc1234)"
+	CommitDate string `json:"commitDate"` // "Last change: 2027-01-15", empty without Git
+	Copyright  string `json:"copyright"`  // "© 2026 Harald Aigner"
+	License    string `json:"license"`    // "MIT License"
+	RepoURL    string `json:"repoUrl"`
+	Notices    string `json:"notices"` // third-party licenses, plain text
 }
 
-// AboutWindow is the small window with the version, the copyright and the licenses.
+// AboutWindow is the small window with the version, its date, the copyright and the licenses.
 type AboutWindow struct {
 	app  *application.App
 	win  *application.WebviewWindow

@@ -5,6 +5,7 @@ import { parseNotices } from "./notices";
 // Matches AboutInfo in internal/ui/about.go.
 interface AboutInfo {
   version: string;
+  commitDate: string;
   copyright: string;
   license: string;
   repoUrl: string;
@@ -33,6 +34,8 @@ export function initAboutView() {
   Events.On("about:info", (e) => {
     const info = payload<AboutInfo>(e);
     $("about-version").textContent = info.version;
+    $("about-commit-date").textContent = info.commitDate;
+    $("about-commit-date").hidden = info.commitDate === "";
     $("about-copyright").textContent = info.copyright;
     $("about-license").textContent = info.license;
     $("about-repo").textContent = info.repoUrl.replace(/^https:\/\//, "");

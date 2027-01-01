@@ -165,11 +165,12 @@ func main() {
 		}
 	}
 	about := ui.NewAboutWindow(app, ui.AboutInfo{
-		Version:   versionText(version, commit),
-		Copyright: "© 2026 Harald Aigner",
-		License:   "MIT License",
-		RepoURL:   "https://github.com/haraig/spellcast",
-		Notices:   spellcast.Notices,
+		Version:    versionText(version, commit),
+		CommitDate: commitDateText(commitDate),
+		Copyright:  "© 2026 Harald Aigner",
+		License:    "MIT License",
+		RepoURL:    "https://github.com/haraig/spellcast",
+		Notices:    spellcast.Notices,
 	})
 	t.onAbout = about.Show
 	t.onRemove = func() { confirmRemove(app, texts, remove) }
