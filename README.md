@@ -15,7 +15,9 @@ Select text in any app, press <kbd>CapsLock</kbd> + <kbd>1</kbd>, and the answer
 - **Replace in place**, or copy. **Show changes** highlights what was edited.
 - **More than a translator app:** anything you can describe in a prompt.
 
-> **You need your own Claude API key.** Spellcast calls the Claude API with your key and you pay per request. You can start with as little as $5 of credit (at the time of writing). With Claude Haiku 5.5, a request usually costs well under a cent, so that lasts for thousands of requests. The tray menu shows what you have spent, see [Check what Spellcast costs](docs/how-to/check-your-spending.md).
+> **You need your own API key.** The default actions call the Claude API with your key and you pay per request. You can start with as little as $5 of credit (at the time of writing). With Claude Haiku 5.5, a request usually costs well under a cent, so that lasts for thousands of requests. The tray menu shows what you have spent, see [Check what Spellcast costs](docs/how-to/check-your-spending.md).
+>
+> You can also use [other providers](docs/how-to/use-other-providers.md) with an OpenAI-compatible API (Responses API), or a model server on your own computer, which needs no key.
 
 ## Install
 
@@ -25,7 +27,7 @@ Installing with winget/UniGetUI is planned. You can also [build Spellcast from s
 
 **macOS:** planned (Homebrew).
 
-Requirements: Windows 10 or 11 with the WebView2 runtime (preinstalled on Windows 11), and a Claude API key.
+Requirements: Windows 10 or 11 with the WebView2 runtime (preinstalled on Windows 11), and a Claude API key or [another provider](docs/how-to/use-other-providers.md).
 
 ## Quick start
 
