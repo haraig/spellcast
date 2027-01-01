@@ -1,6 +1,6 @@
 # How to install Spellcast
 
-Spellcast is a single `spellcast.exe` with no installer. You need Windows 10 or 11 with the WebView2 runtime (preinstalled on Windows 11) and a Claude API key.
+Spellcast is a single `spellcast.exe` with no installer. You need Windows 10 or 11 with the WebView2 runtime (preinstalled on Windows 11) and a Claude API key or [another provider](use-other-providers.md).
 
 ## Download
 
