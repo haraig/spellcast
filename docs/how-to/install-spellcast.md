@@ -2,6 +2,21 @@
 
 Spellcast is a single `spellcast.exe` with no installer. You need Windows 10 or 11 with the WebView2 runtime (preinstalled on Windows 11) and a Claude API key or [another provider](use-other-providers.md).
 
+## Install with WinGet
+
+1. Run in a terminal:
+
+   ```powershell
+   winget install --id HarAig.Spellcast -e
+   ```
+
+2. Open a new terminal and run `spellcast`. There is no Start menu entry. To start Spellcast at login, see [Start Spellcast with Windows](start-spellcast-with-windows.md).
+3. Look for the wand icon in the tray, then set your API key: see [Set the API keys](set-the-api-key.md).
+
+A new version reaches WinGet some time after its GitHub release, because it is reviewed there first.
+
+The rest of this page is for installing without WinGet.
+
 ## Download
 
 Open the [latest release](https://github.com/haraig/spellcast/releases/latest) and download one of these:

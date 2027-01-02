@@ -9,7 +9,7 @@ Spellcast has no installer. Uninstalling means: remove the autostart entry, opti
    - **Remove**: removes the autostart entry and the notification registration. Your settings and API keys stay, so a later install picks them up.
    - **Remove and delete my settings**: also deletes the config folder (`%AppData%\spellcast`), the folder with the log and the WebView2 data (`%LocalAppData%\spellcast`) and the API keys in the Windows Credential Manager.
    - **Cancel**: changes nothing.
-3. Spellcast quits and then does the cleanup. Delete `spellcast.exe` yourself, or run `winget uninstall` if you installed it with winget.
+3. Spellcast quits and then does the cleanup. Delete `spellcast.exe` yourself, or run `winget uninstall --id HarAig.Spellcast -e` if you installed it with WinGet.
 
 ## From the command line
 
