@@ -21,9 +21,17 @@ Select text in any app, press <kbd>CapsLock</kbd> + <kbd>1</kbd>, and the answer
 
 ## Install
 
-**Windows 10 and 11.** Download [`spellcast.exe`](https://github.com/haraig/spellcast/releases/latest/download/spellcast.exe) from the [latest release](https://github.com/haraig/spellcast/releases/latest), put it in a folder of your choice, and start it. There is no installer. The exe is not code-signed, so Windows SmartScreen may warn on the first start: choose **More info** > **Run anyway**. Details, including how to check the download: [Install Spellcast](docs/how-to/install-spellcast.md). To update, see [Update Spellcast](docs/how-to/update-spellcast.md).
+**Windows 10 and 11**, with [WinGet](https://learn.microsoft.com/windows/package-manager/winget/):
 
-Installing with winget/UniGetUI is planned. You can also [build Spellcast from source](docs/how-to/build-and-run.md).
+```powershell
+winget install --id HarAig.Spellcast -e
+```
+
+Then open a new terminal and run `spellcast`.
+
+Or download [`spellcast.exe`](https://github.com/haraig/spellcast/releases/latest/download/spellcast.exe) from the [latest release](https://github.com/haraig/spellcast/releases/latest), put it in a folder of your choice, and start it. The exe is not code-signed, so Windows SmartScreen may warn on the first start: choose **More info** > **Run anyway**. Details, including how to check the download: [Install Spellcast](docs/how-to/install-spellcast.md). To update, see [Update Spellcast](docs/how-to/update-spellcast.md).
+
+You can also [build Spellcast from source](docs/how-to/build-and-run.md).
 
 **macOS:** planned (Homebrew).
 
